@@ -17,8 +17,7 @@ body::before { opacity: .52; }
 button:disabled { cursor: not-allowed; }
 .brand-navigation > div { max-width: 1280px; margin-left: auto; margin-right: auto; padding: 0 20px; }
 .brand-navigation > div > div { background: rgba(255,255,255,.88); border-color: rgba(210,222,244,.75); border-radius: 20px; padding: 14px 20px; box-shadow: 0 4px 24px rgba(30,64,135,.06); }
-.brand-navigation nav > a > div { padding: 10px 14px; }
-.brand-navigation nav > a > div > span:last-child:not(:first-child) { letter-spacing: -.02em; }
+.brand-navigation .nav-tab { line-height: 20px; }
 .brand-navigation .gradient-text { font-size: 22px; letter-spacing: -.8px; }
 .blue-home { background: #f8faff; }
 .blue-home .home-hero { padding-top: 160px; padding-bottom: 70px; background: radial-gradient(ellipse at 50% 10%,#eaf1ff 0%,#f8faff00 65%); }

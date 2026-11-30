@@ -20,7 +20,8 @@ import {
   GitBranch,
   BookOpen,
   SearchCheck,
-  FileCheck
+  FileCheck,
+  ChevronDown
 } from 'lucide-react'
 import { useAuthStore } from '@/lib/stores/auth'
 import UsageIndicator from './UsageIndicator'
@@ -57,6 +58,7 @@ const navItems = [
     label: '누락 진단',
     href: '/blog-check',
     icon: SearchCheck,
+    more: true,
     description: '내 글이 검색에서 빠졌는지, 왜 빠졌는지, 어떻게 할지'
   },
   {
@@ -69,6 +71,7 @@ const navItems = [
     label: '광고 최적화',
     href: '/ad-optimizer',
     icon: Target,
+    more: true,
     badge: 'PREMIUM',
     badgeColor: 'bg-gradient-to-r from-amber-500 to-red-500 text-white',
     description: 'AI가 찾아주는 가성비 광고 타겟팅'
@@ -90,6 +93,7 @@ const navItems = [
     label: '대시보드',
     href: '/dashboard',
     icon: LayoutDashboard,
+    more: true,
     description: '내 분석 현황'
   }
 ]
@@ -99,6 +103,25 @@ export default function GlobalNav() {
   const { user, isAuthenticated, logout } = useAuthStore()
   const [mounted, setMounted] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  // 데스크톱 상단은 1200px 안에 로고·탭·사용량·요금제·로그아웃이 모두 들어가야 한다.
+  // 탭 8개 + 배지를 한 줄에 다 넣으면 폭이 모자라 한글이 한 글자씩 세로로 꺾였다.
+  // 그래서 자주 쓰는 5개만 탭으로 두고 나머지는 '더보기'로 접는다.
+  const [moreOpen, setMoreOpen] = useState(false)
+  const moreRef = useRef<HTMLDivElement>(null)
+  useEffect(() => setMoreOpen(false), [pathname])
+  useEffect(() => {
+    if (!moreOpen) return
+    const onDown = (event: MouseEvent) => {
+      if (!moreRef.current?.contains(event.target as Node)) setMoreOpen(false)
+    }
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setMoreOpen(false) }
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [moreOpen])
 
   useEffect(() => {
     setMounted(true)
@@ -122,7 +145,7 @@ export default function GlobalNav() {
         else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus() }
       }
     }
-    const desktop = window.matchMedia('(min-width: 1024px)')
+    const desktop = window.matchMedia('(min-width: 1280px)')
     const closeOnDesktop = () => { if (desktop.matches) setMobileMenuOpen(false) }
     desktop.addEventListener('change', closeOnDesktop)
     document.addEventListener('keydown', onKey)
@@ -171,35 +194,81 @@ export default function GlobalNav() {
               </Link>
 
               {/* Desktop Menu */}
-              <nav className="hidden lg:flex items-center gap-1 flex-1 justify-center">
-                {navItems.map((item) => {
-                  const Icon = item.icon
+              <nav aria-label="주 메뉴" className="hidden xl:flex items-center gap-0.5 flex-1 min-w-0 justify-center whitespace-nowrap">
+                {navItems.filter(item => !item.more).map((item) => {
                   const active = isActive(item.href)
                   return (
-                    <Link key={item.href} href={item.href}>
-                      <motion.div
-                        whileHover={{ scale: 1.02 }}
-                        whileTap={{ scale: 0.98 }}
-                        className={`relative flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium transition-all ${
-                          active
-                            ? 'bg-[#0064FF] text-white shadow-md shadow-[#0064FF]/20'
-                            : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
-                        }`}
-                      >
-                        <Icon className="w-4 h-4" />
-                        <span>{item.label}</span>
-                        {item.badge && (
-                          <span className={`px-1.5 py-0.5 text-[10px] font-bold rounded ${
-                            active ? 'bg-white/20 text-white' : item.badgeColor
-                          }`}>
-                            {item.badge}
-                          </span>
-                        )}
-                      </motion.div>
+                    <Link
+                      key={item.label}
+                      href={item.href}
+                      aria-current={active ? 'page' : undefined}
+                      className={`nav-tab shrink-0 rounded-xl px-3 py-2 text-[14px] font-semibold tracking-[-0.02em] transition-colors ${
+                        active
+                          ? 'bg-[#0064FF] text-white shadow-md shadow-[#0064FF]/20'
+                          : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
+                      }`}
+                    >
+                      {item.label}
+                      {item.badge === 'NEW' && !active && (
+                        <span aria-hidden className="ml-1 inline-block h-1.5 w-1.5 -translate-y-2 rounded-full bg-emerald-500" />
+                      )}
                     </Link>
                   )
                 })}
 
+                <div ref={moreRef} className="relative shrink-0">
+                  <button
+                    type="button"
+                    aria-haspopup="menu"
+                    aria-expanded={moreOpen}
+                    onClick={() => setMoreOpen(open => !open)}
+                    className={`flex items-center gap-1 rounded-xl px-3 py-2 text-[14px] font-semibold tracking-[-0.02em] transition-colors ${
+                      navItems.some(item => item.more && isActive(item.href)) || moreOpen
+                        ? 'bg-gray-100 text-gray-900'
+                        : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
+                    }`}
+                  >
+                    더보기
+                    <ChevronDown className={`w-4 h-4 transition-transform ${moreOpen ? 'rotate-180' : ''}`} />
+                  </button>
+                  <AnimatePresence>
+                    {moreOpen && (
+                      <motion.div
+                        role="menu"
+                        initial={{ opacity: 0, y: -6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -6 }}
+                        transition={{ duration: 0.15 }}
+                        className="absolute left-1/2 top-full z-50 mt-2 w-72 -translate-x-1/2 rounded-2xl border border-gray-100 bg-white p-2 shadow-xl whitespace-normal"
+                      >
+                        {navItems.filter(item => item.more).map((item) => {
+                          const Icon = item.icon
+                          const active = isActive(item.href)
+                          return (
+                            <Link
+                              key={item.label}
+                              href={item.href}
+                              role="menuitem"
+                              onClick={() => setMoreOpen(false)}
+                              className={`flex items-start gap-3 rounded-xl px-3 py-2.5 transition-colors ${active ? 'bg-blue-50' : 'hover:bg-gray-50'}`}
+                            >
+                              <Icon className="mt-0.5 h-4 w-4 shrink-0 text-[#0064FF]" />
+                              <span className="min-w-0">
+                                <span className="flex items-center gap-1.5 text-sm font-semibold text-gray-900">
+                                  {item.label}
+                                  {item.badge && (
+                                    <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${item.badgeColor}`}>{item.badge}</span>
+                                  )}
+                                </span>
+                                <span className="mt-0.5 block text-xs leading-snug text-gray-500">{item.description}</span>
+                              </span>
+                            </Link>
+                          )
+                        })}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
               </nav>
 
               {/* Right Section */}
@@ -220,7 +289,7 @@ export default function GlobalNav() {
                       <span className="hidden xl:inline">요금제</span>
                     </motion.button>
                   </Link>
-                  <span className="hidden xl:block text-sm font-medium text-gray-600 max-w-[100px] truncate">
+                  <span className="hidden 2xl:block text-sm font-medium text-gray-600 max-w-[100px] truncate">
                     {user?.name}님
                   </span>
                   {user?.is_admin && (
@@ -252,7 +321,7 @@ export default function GlobalNav() {
                     aria-label="메뉴 열기"
                     aria-expanded={mobileMenuOpen}
                     onClick={() => setMobileMenuOpen(true)}
-                    className="lg:hidden p-2 rounded-xl hover:bg-gray-100 transition-colors"
+                    className="xl:hidden p-2 rounded-xl hover:bg-gray-100 transition-colors"
                   >
                     <Menu className="w-5 h-5 text-gray-600 gi3d" />
                   </motion.button>
@@ -295,7 +364,7 @@ export default function GlobalNav() {
                     aria-label="메뉴 열기"
                     aria-expanded={mobileMenuOpen}
                     onClick={() => setMobileMenuOpen(true)}
-                    className="lg:hidden p-2 rounded-xl hover:bg-gray-100 transition-colors"
+                    className="xl:hidden p-2 rounded-xl hover:bg-gray-100 transition-colors"
                   >
                     <Menu className="w-5 h-5 text-gray-600 gi3d" />
                   </motion.button>
@@ -316,7 +385,7 @@ export default function GlobalNav() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setMobileMenuOpen(false)}
-              className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 lg:hidden"
+              className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 xl:hidden"
             />
 
             {/* Menu Panel */}
@@ -329,7 +398,7 @@ export default function GlobalNav() {
               role="dialog"
               aria-modal="true"
               aria-label="주 메뉴"
-              className="fixed top-0 right-0 bottom-0 w-80 bg-white shadow-2xl z-50 lg:hidden overflow-y-auto"
+              className="fixed top-0 right-0 bottom-0 w-80 bg-white shadow-2xl z-50 xl:hidden overflow-y-auto"
             >
               {/* Header */}
               <div className="flex items-center justify-between p-4 border-b">
@@ -381,7 +450,7 @@ export default function GlobalNav() {
                   const Icon = item.icon
                   const active = isActive(item.href)
                   return (
-                    <Link key={item.href} href={item.href} onClick={() => setMobileMenuOpen(false)}>
+                    <Link key={item.label} href={item.href} onClick={() => setMobileMenuOpen(false)}>
                       <div className={`flex items-center gap-3 px-3 py-3 rounded-xl transition-colors ${
                         active ? 'bg-[#0064FF] text-white' : 'hover:bg-gray-100'
                       }`}>
