@@ -38,13 +38,20 @@ function PaymentContent() {
   // 요금제 모달과 같은 이유로 별도 동의다 (전자상거래법 제17조 제3항)
   const [withdrawalAgreed, setWithdrawalAgreed] = useState(false)
 
+  // authKey 는 한 번만 쓸 수 있다. 예전엔 user 객체가 다시 채워질 때마다 이
+  // 효과가 다시 돌아 등록 요청이 두 번 나갔고(2026-10-20 결제 2건 모두), 두 번째
+  // 요청이 '존재하지 않는 빌링 결제 인증 정보'로 실패해 결제한 사람에게 오류
+  // 토스트를 띄웠다. 같은 authKey 로는 딱 한 번만 부른다.
+  const registeredAuthKey = useRef<string | null>(null)
   useEffect(() => {
     // 빌링키 발급 성공 콜백 처리
     if (success === 'true' && authKey && customerKey && user?.id) {
+      if (registeredAuthKey.current === authKey) return
+      registeredAuthKey.current = authKey
       handleBillingSuccess()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [success, authKey, customerKey, user])
+  }, [success, authKey, customerKey, user?.id])
 
   // 토스가 failUrl 로 돌려보낸 경우. code 는 토스가 주는 실패 원인이라
   // 이걸 모아야 "카드 한도"인지 "사용자가 그냥 닫았다"인지 구분된다.

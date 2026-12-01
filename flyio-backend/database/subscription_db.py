@@ -676,6 +676,46 @@ def upgrade_subscription(
     return get_user_subscription(user_id)
 
 
+def get_active_paid_subscriptions() -> List[Dict]:
+    """
+    지금 유효한 **유료** 구독 (플랜이 free 가 아니고 만료 전).
+
+    결제 성공은 subscriptions 에만 기록되고 users.plan 은 그대로 'free' 다.
+    관리자 화면의 프리미엄 집계가 users.plan 만 보고 있어서, 실제로 돈을 낸
+    사람이 한 번도 프리미엄으로 잡힌 적이 없었다(관리자 수동 부여 1명만 보임).
+    """
+    conn = get_connection()
+    try:
+        if USE_POSTGRES:
+            from psycopg2.extras import RealDictCursor
+            cursor = conn.cursor(cursor_factory=RealDictCursor)
+        else:
+            cursor = conn.cursor()
+        cursor.execute(
+            "SELECT user_id, plan_type, billing_cycle, status, expires_at FROM subscriptions "
+            "WHERE plan_type != 'free' AND status = 'active'"
+        )
+        rows = cursor.fetchall()
+    finally:
+        conn.close()
+    now = datetime.now()
+    out = []
+    for r in rows:
+        d = dict(r) if not isinstance(r, dict) else r
+        exp = d.get("expires_at")
+        if not exp:
+            continue
+        try:
+            exp_dt = exp if isinstance(exp, datetime) else datetime.fromisoformat(str(exp).replace("Z", ""))
+            if exp_dt.tzinfo is not None:
+                exp_dt = exp_dt.replace(tzinfo=None)
+        except ValueError:
+            continue
+        if exp_dt > now:
+            out.append(d)
+    return out
+
+
 def cancel_subscription(user_id: int) -> bool:
     """구독 취소 (만료일까지 유지)"""
     conn = get_connection()

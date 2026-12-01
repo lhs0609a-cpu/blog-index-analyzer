@@ -138,11 +138,54 @@ async def search_users(
     return {"users": users, "count": len(users)}
 
 
+def _premium_users_with_paid() -> list:
+    """
+    프리미엄 = 관리자 부여(users) ∪ 유효한 유료 구독(subscriptions).
+
+    결제 성공은 subscriptions 에만 기록되고 users.plan 은 'free' 로 남는다.
+    users 만 보던 동안 실제 결제자는 한 번도 프리미엄으로 집계되지 않았다.
+    """
+    from database.subscription_db import get_active_paid_subscriptions
+
+    user_db = get_user_db()
+    users = {u["id"]: dict(u) for u in user_db.get_premium_users()}
+    try:
+        paid = get_active_paid_subscriptions()
+    except Exception as e:
+        logging.getLogger(__name__).warning(f"[admin] 유료 구독 조회 실패: {e}")
+        paid = []
+    for s in paid:
+        uid = int(s["user_id"])
+        exp = s.get("expires_at")
+        exp = exp.isoformat() if hasattr(exp, "isoformat") else exp
+        if uid in users:
+            users[uid]["paid_plan"] = s["plan_type"]
+            if not users[uid].get("subscription_expires_at"):
+                users[uid]["subscription_expires_at"] = exp
+            continue
+        u = user_db.get_user_by_id(uid)
+        if not u:
+            continue
+        users[uid] = {
+            "id": uid,
+            "email": u.get("email"),
+            "name": u.get("name"),
+            "plan": s["plan_type"],
+            "is_premium_granted": bool(u.get("is_premium_granted")),
+            "subscription_expires_at": exp,
+            "granted_by": None,
+            "granted_at": None,
+            "memo": "결제",
+            "created_at": u.get("created_at"),
+            "paid_plan": s["plan_type"],
+        }
+    return sorted(users.values(), key=lambda x: str(x.get("created_at") or ""), reverse=True)
+
+
 @router.get("/users/premium")
 async def get_premium_users(admin: dict = Depends(require_admin)):
     """Get all premium users (paid or granted) (admin only)"""
-    user_db = get_user_db()
-    users = user_db.get_premium_users()
+    users = _premium_users_with_paid()
     return {"users": users, "count": len(users)}
 
 
@@ -290,7 +333,8 @@ async def get_admin_overview(admin: dict = Depends(require_admin)):
 
     total_users = user_db.get_users_count()
     # 개수만 쓰는데 전체 행을 끌어오고 있었다(프리미엄 전원 + 모든 칼럼).
-    premium_count = user_db.get_premium_users_count()
+    # 결제자는 subscriptions 에만 있다 — users 만 세면 관리자 부여분만 잡힌다.
+    premium_count = len(_premium_users_with_paid())
     usage_stats = usage_db.get_usage_stats()
     subscription_stats = user_db.get_subscription_stats()
 
