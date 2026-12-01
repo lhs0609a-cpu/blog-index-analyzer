@@ -14,6 +14,7 @@ import EmptyState from '@/components/EmptyState'
 import TermTooltip from '@/components/TermTooltip'
 import BlogDiagnosisWidget from '@/components/BlogDiagnosisWidget'
 import OnboardingModal from '@/components/OnboardingModal'
+import { track } from '@/lib/analytics/track'
 
 // 레벨별 퍼센타일 매핑 (대략적인 추정치)
 const LEVEL_PERCENTILE: Record<number, string> = {
@@ -334,6 +335,22 @@ export default function Dashboard() {
               className="shadow-xl shadow-gray-100/60"
             />
           </motion.div>
+        )}
+
+        {/* 업체용: 블로그 2개 이상이면 블로그끼리 겹치는 글 진단으로 보낸다.
+            매출은 전부 블로그 여러 개를 굴리는 업체에서 나왔다(2026-12-01 실측). */}
+        {!isLoading && myBlogs.length >= 2 && (
+          <Link
+            href="/dashboard/fleet"
+            onClick={() => track('fleet_banner_click', { userId: user?.id, props: { blogs: myBlogs.length } })}
+            className="flex items-center justify-between gap-4 rounded-2xl p-5 mb-8 bg-[#F0F6FF] border border-[#0064FF]/20 hover:border-[#0064FF]/50 transition-all"
+          >
+            <div>
+              <div className="font-semibold text-gray-900">내 블로그 {myBlogs.length}개, 서로 겹치는 글이 있는지 확인하세요</div>
+              <div className="text-sm text-gray-600 mt-0.5">같은 제목·같은 키워드로 쓴 글은 내 블로그끼리 순위를 다투고 한쪽이 누락될 수 있습니다</div>
+            </div>
+            <span className="shrink-0 px-4 py-2 rounded-full bg-[#0064FF] text-white text-sm font-semibold">무료 진단</span>
+          </Link>
         )}
 
         {/* Blog Grid */}

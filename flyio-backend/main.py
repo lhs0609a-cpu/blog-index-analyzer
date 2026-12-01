@@ -1011,6 +1011,7 @@ from routers import post_watch
 from routers import ai_citation as ai_citation_router
 from routers import growth
 from routers import blog_card
+from routers import fleet
 
 app.include_router(auth.router, prefix="/api/auth", tags=["인증"])
 app.include_router(admin.router, prefix="/api/admin", tags=["관리자"])
@@ -1051,6 +1052,8 @@ app.include_router(ai_citation_router.router)
 app.include_router(growth.router)
 # 블로그 등급 증명 카드 — 저장된 결과만 읽는 공개 요약 (/api/blog-card/{blog_id})
 app.include_router(blog_card.router, prefix="/api/blog-card", tags=["등급카드"])
+# 업체용 — 여러 블로그 자기잠식 진단. prefix 는 라우터에 있음
+app.include_router(fleet.router)
 
 
 if __name__ == "__main__":

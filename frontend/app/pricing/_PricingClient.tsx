@@ -544,6 +544,15 @@ export default function PricingPage() {
                       API 접근
                     </span>
                   </li>
+                  {plan.type === 'business' && (
+                    // 업체용의 핵심 — 매출이 나온 고객(블로그 여러 개 운영)이 실제로 겪는 문제
+                    <li className="flex items-center gap-3">
+                      <Check className="w-5 h-5 text-green-500 flex-shrink-0 gi3d" />
+                      <span className="text-sm font-semibold text-[#0064FF]">
+                        내 블로그끼리 겹치는 글 진단 (전체)
+                      </span>
+                    </li>
+                  )}
                 </ul>
 
                 {/* CTA Button */}
@@ -780,7 +789,7 @@ export default function PricingPage() {
                   <th className="text-center py-3 px-4">무료</th>
                   <th className="text-center py-3 px-4">베이직</th>
                   <th className="text-center py-3 px-4">프로</th>
-                  <th className="text-center py-3 px-4">비즈니스</th>
+                  <th className="text-center py-3 px-4">업체용</th>
                 </tr>
               </thead>
               <tbody>

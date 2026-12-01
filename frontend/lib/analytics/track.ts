@@ -34,6 +34,10 @@ export type FunnelEvent =
   // 감시 — 이 제품에서 유일하게 '다시 오는 이유'라 전환 분모로 따로 센다
   | 'post_watch_on'
   | 'post_watch_off'
+  // 업체용 — 여러 블로그 자기잠식 진단
+  | 'fleet_report_view'
+  | 'fleet_unlock_click'
+  | 'fleet_banner_click'
 
 type TrackOptions = {
   /** 실패 사유 **코드**. 사람이 읽는 문장이 아니라 집계 가능한 짧은 키. */

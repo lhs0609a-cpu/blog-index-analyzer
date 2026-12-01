@@ -257,6 +257,10 @@ FUNNEL_EVENTS = {
     # 실제로 다시 오는지를 보려면 '켠 순간'이 분모로 남아 있어야 한다.
     "post_watch_on",
     "post_watch_off",
+    # 업체용 (여러 블로그 운영자) — 매출이 실제로 나온 유일한 세그먼트
+    "fleet_report_view",      # 서버: 자기잠식 리포트 열람 (props.locked = 무료)
+    "fleet_unlock_click",     # 프런트: 전체 리포트 열기 버튼
+    "fleet_banner_click",     # 프런트: 대시보드 배너에서 리포트로
 }
 
 

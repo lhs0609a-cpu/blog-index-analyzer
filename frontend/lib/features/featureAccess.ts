@@ -35,7 +35,7 @@ export const PLAN_INFO: Record<Plan, { name: string; price: number; priceYearly:
   free: { name: '무료', price: 0, priceYearly: 0, dailyLimit: 3, badge: '' },
   basic: { name: '베이직', price: 9900, priceYearly: 95000, dailyLimit: 30, badge: 'Basic' },
   pro: { name: '프로', price: 19900, priceYearly: 191000, dailyLimit: 100, badge: 'Pro' },
-  business: { name: '비즈니스', price: 49900, priceYearly: 479000, dailyLimit: -1, badge: 'Business' }
+  business: { name: '업체용', price: 49900, priceYearly: 479000, dailyLimit: -1, badge: 'Business' }
 }
 
 // Plan-level limits (for pricing page display)

@@ -132,7 +132,7 @@ PLAN_LIMITS = {
         "post_watch_recheck_daily": 5,
     },
     PlanType.BUSINESS: {
-        "name": "비즈니스",
+        "name": "업체용",
         "price_monthly": 49900,
         "price_yearly": 479000,
         "keyword_search_daily": -1,  # 무제한
