@@ -182,3 +182,4 @@ _report_src/
 *.gz
 _keywords_*.csv
 _*_probe.png
+frontend/content/article-shards/

@@ -2,6 +2,13 @@
 const nextConfig = {
   reactStrictMode: true,
 
+  // 가이드 글 묶음은 런타임에 파일로 읽으므로 서버 함수에 함께 담아야 한다.
+  experimental: {
+    outputFileTracingIncludes: {
+      '/keyword/[slug]': ['./content/article-shards/**/*'],
+    },
+  },
+
   // 환경 변수
   env: {
     API_BASE_URL: process.env.API_BASE_URL || 'http://localhost:8000',
