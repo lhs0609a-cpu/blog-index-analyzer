@@ -52,7 +52,9 @@ class KeywordExtractor:
     ]
 
     # 구분자 패턴
-    DELIMITER_PATTERN = re.compile(r'[,!?~|/·•\-–—\[\](){}「」『』【】\s]+')
+    # 공백은 넣지 않는다. 넣으면 세그먼트가 곧 단어가 돼서 "강남 맛집 추천" 이
+    # '강남' 하나로 끝난다 — 순위 추적이 아무도 노리지 않는 한 단어를 재고 있었다.
+    DELIMITER_PATTERN = re.compile(r'[,!?~|/·•\-–—\[\](){}「」『』【】:]+')
 
     # 인용부호 패턴
     QUOTE_PATTERN = re.compile(r'["\'"\'\"\"\'\'「」『』【】\[\]]+')
@@ -80,11 +82,20 @@ class KeywordExtractor:
         cleaned_title = self._remove_quotes(title)
 
         # 2. 구분자로 분리하여 첫 번째 세그먼트 사용
-        segments = self.DELIMITER_PATTERN.split(cleaned_title)
-        first_segment = segments[0].strip() if segments else cleaned_title
+        #    (첫 세그먼트가 "드디어!" 처럼 중지 단어뿐이면 다음 세그먼트로 넘어간다)
+        keywords: List[str] = []
+        for segment in self.DELIMITER_PATTERN.split(cleaned_title):
+            keywords = self._extract_from_segment(segment)
+            if keywords:
+                break
 
+        logger.debug(f"Title: '{title}' -> Keywords: {keywords}")
+
+        return keywords
+
+    def _extract_from_segment(self, segment: str) -> List[str]:
         # 3. 공백으로 단어 분리
-        words = first_segment.split()
+        words = segment.split()
 
         # 4. 중지 단어 만날 때까지 수집
         collected_words = []
@@ -103,11 +114,7 @@ class KeywordExtractor:
                 collected_words.append(clean_word)
 
         # 5. 키워드 조합 생성
-        keywords = self._create_keyword_combinations(collected_words)
-
-        logger.debug(f"Title: '{title}' -> Keywords: {keywords}")
-
-        return keywords
+        return self._create_keyword_combinations(collected_words)
 
     def _remove_quotes(self, text: str) -> str:
         """인용부호와 그 안의 내용 제거"""

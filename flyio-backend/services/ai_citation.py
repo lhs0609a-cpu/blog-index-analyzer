@@ -19,6 +19,7 @@ AI 브리핑은 검색 HTML 안에 출처 배열(JSON)로 들어 있고, 각 항
 즉 '인용 안 됨'과 'AI 답변 자체가 없음'을 구분할 수 있다. 이 구분이 중요하다 —
 AI 답변이 없는 키워드에서 "인용되지 않았습니다"라고 말하면 거짓이 된다.
 """
+import asyncio
 import json
 import logging
 import re
@@ -173,7 +174,11 @@ async def ai_citation(keyword: str, blog_id: Optional[str] = None) -> Dict:
                 resp = await client.get(SEARCH_URL, params={"query": kw}, headers=_HEADERS)
             if resp.status_code != 200:
                 return {"ok": False, "error": f"http_{resp.status_code}", "keyword": kw}
-            sources = [_normalize(s) for s in extract_sources(resp.text)]
+            if "main_pack" not in resp.text:
+                # 본문 없는 축약·차단 응답. 그대로 파싱하면 'AI 답변 없음'으로 거짓 기록된다.
+                return {"ok": False, "error": "degraded_response", "keyword": kw}
+            # 1~2MB 문자열을 훑는다 — 이벤트루프에서 돌리면 다른 요청이 같이 밀린다.
+            sources = [_normalize(s) for s in await asyncio.to_thread(extract_sources, resp.text)]
         except Exception as e:
             logger.warning(f"[ai_citation] fetch failed kw={kw}: {e}")
             return {"ok": False, "error": "fetch_failed", "keyword": kw}

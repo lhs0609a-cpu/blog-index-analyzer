@@ -2,21 +2,30 @@
 알림 시스템 API 라우터
 이메일/푸시/인앱 알림 관리
 """
-from fastapi import APIRouter, Query, Body, BackgroundTasks
+from fastapi import APIRouter, Query, Body, BackgroundTasks, Depends, HTTPException
 from typing import Dict, Any, Optional, List
 import logging
 import os
 
 from database.notification_db import get_notification_db, NotificationType, NotificationCategory
 
+from routers.admin import require_admin
+from routers.auth_deps import get_current_user
+
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/notifications", tags=["알림시스템"])
 
 
+def require_self(user_id: str, current_user: dict = Depends(get_current_user)) -> None:
+    """경로의 user_id 는 본인 것만. 예전에는 번호만 알면 남의 알림을 읽고 지울 수 있었다."""
+    if str(current_user["id"]) != user_id:
+        raise HTTPException(status_code=403, detail="본인의 알림만 볼 수 있습니다")
+
+
 # ============ 알림 조회 ============
 
-@router.get("/user/{user_id}")
+@router.get("/user/{user_id}", dependencies=[Depends(require_self)])
 async def get_user_notifications(
     user_id: str,
     limit: int = Query(default=50, ge=1, le=200),
@@ -44,7 +53,7 @@ async def get_user_notifications(
         return {"success": False, "error": str(e)}
 
 
-@router.get("/user/{user_id}/unread-count")
+@router.get("/user/{user_id}/unread-count", dependencies=[Depends(require_self)])
 async def get_unread_count(user_id: str) -> Dict[str, Any]:
     """읽지 않은 알림 수 조회"""
     try:
@@ -58,7 +67,7 @@ async def get_unread_count(user_id: str) -> Dict[str, Any]:
 
 # ============ 알림 관리 ============
 
-@router.post("/")
+@router.post("/", dependencies=[Depends(require_admin)])
 async def create_notification(
     user_id: str = Body(...),
     notification_type: str = Body(..., description="email, push, in_app"),
@@ -135,7 +144,7 @@ async def create_notification(
         return {"success": False, "error": str(e)}
 
 
-@router.post("/batch")
+@router.post("/batch", dependencies=[Depends(require_admin)])
 async def create_batch_notifications(
     notifications: List[Dict] = Body(...)
 ) -> Dict[str, Any]:
@@ -192,18 +201,20 @@ async def create_batch_notifications(
 
 
 @router.put("/{notification_id}/read")
-async def mark_notification_read(notification_id: int) -> Dict[str, Any]:
+async def mark_notification_read(
+    notification_id: int, current_user: dict = Depends(get_current_user)
+) -> Dict[str, Any]:
     """알림 읽음 처리"""
     try:
         db = get_notification_db()
-        success = db.mark_as_read(notification_id)
+        success = db.mark_as_read(notification_id, str(current_user["id"]))
         return {"success": success}
     except Exception as e:
         logger.error(f"Failed to mark notification as read: {e}")
         return {"success": False, "error": str(e)}
 
 
-@router.put("/user/{user_id}/read-all")
+@router.put("/user/{user_id}/read-all", dependencies=[Depends(require_self)])
 async def mark_all_notifications_read(user_id: str) -> Dict[str, Any]:
     """모든 알림 읽음 처리"""
     try:
@@ -216,11 +227,13 @@ async def mark_all_notifications_read(user_id: str) -> Dict[str, Any]:
 
 
 @router.delete("/{notification_id}")
-async def delete_notification(notification_id: int) -> Dict[str, Any]:
+async def delete_notification(
+    notification_id: int, current_user: dict = Depends(get_current_user)
+) -> Dict[str, Any]:
     """알림 삭제"""
     try:
         db = get_notification_db()
-        success = db.delete_notification(notification_id)
+        success = db.delete_notification(notification_id, str(current_user["id"]))
         return {"success": success}
     except Exception as e:
         logger.error(f"Failed to delete notification: {e}")
@@ -229,7 +242,7 @@ async def delete_notification(notification_id: int) -> Dict[str, Any]:
 
 # ============ 알림 설정 ============
 
-@router.get("/user/{user_id}/settings")
+@router.get("/user/{user_id}/settings", dependencies=[Depends(require_self)])
 async def get_notification_settings(user_id: str) -> Dict[str, Any]:
     """사용자 알림 설정 조회"""
     try:
@@ -241,7 +254,7 @@ async def get_notification_settings(user_id: str) -> Dict[str, Any]:
         return {"success": False, "error": str(e)}
 
 
-@router.put("/user/{user_id}/settings")
+@router.put("/user/{user_id}/settings", dependencies=[Depends(require_self)])
 async def update_notification_settings(
     user_id: str,
     settings: Dict[str, Any] = Body(...)
@@ -277,22 +290,22 @@ async def update_notification_settings(
 
 @router.post("/push-token")
 async def register_push_token(
-    user_id: str = Body(...),
     token: str = Body(...),
+    current_user: dict = Depends(get_current_user),
     device_type: Optional[str] = Body(default=None, description="ios, android, web"),
     device_name: Optional[str] = Body(default=None)
 ) -> Dict[str, Any]:
     """푸시 토큰 등록"""
     try:
         db = get_notification_db()
-        success = db.register_push_token(user_id, token, device_type, device_name)
+        success = db.register_push_token(str(current_user["id"]), token, device_type, device_name)
         return {"success": success}
     except Exception as e:
         logger.error(f"Failed to register push token: {e}")
         return {"success": False, "error": str(e)}
 
 
-@router.get("/user/{user_id}/push-tokens")
+@router.get("/user/{user_id}/push-tokens", dependencies=[Depends(require_self)])
 async def get_push_tokens(user_id: str) -> Dict[str, Any]:
     """사용자 푸시 토큰 목록 조회"""
     try:
@@ -304,7 +317,7 @@ async def get_push_tokens(user_id: str) -> Dict[str, Any]:
         return {"success": False, "error": str(e)}
 
 
-@router.delete("/push-token/{token}")
+@router.delete("/push-token/{token}", dependencies=[Depends(require_admin)])
 async def deactivate_push_token(token: str) -> Dict[str, Any]:
     """푸시 토큰 비활성화"""
     try:
@@ -318,7 +331,7 @@ async def deactivate_push_token(token: str) -> Dict[str, Any]:
 
 # ============ 이메일 템플릿 ============
 
-@router.get("/templates/{name}")
+@router.get("/templates/{name}", dependencies=[Depends(require_admin)])
 async def get_email_template(name: str) -> Dict[str, Any]:
     """이메일 템플릿 조회"""
     try:
@@ -334,7 +347,7 @@ async def get_email_template(name: str) -> Dict[str, Any]:
 
 # ============ 테스트용 ============
 
-@router.post("/test/send")
+@router.post("/test/send", dependencies=[Depends(require_admin)])
 async def send_test_notification(
     user_id: str = Body(...),
     notification_type: str = Body(default="in_app"),

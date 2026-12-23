@@ -50,6 +50,9 @@ export default function KeywordCheckClient() {
             검색량만 보고 판단하지 않습니다. 월 300회짜리 키워드인데 1페이지가 최적 등급으로 채워진 경우와,
             월 5,000회인데 방치된 블로그들이 앉아 있는 경우는 난이도가 정반대이기 때문입니다.
           </p>
+          <Link href="/keyword-recommend" className="mt-5 mr-5 inline-flex items-center gap-1 text-sm text-[#0064FF] font-medium">
+            어떤 키워드를 쓸지 모르겠다면 추천받기 <ArrowRight className="w-4 h-4" />
+          </Link>
           <Link href="/analyze" className="mt-5 inline-flex items-center gap-1 text-sm text-[#0064FF] font-medium">
             내 블로그 전체 지표도 보기 <ArrowRight className="w-4 h-4" />
           </Link>

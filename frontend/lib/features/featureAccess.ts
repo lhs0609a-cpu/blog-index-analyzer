@@ -46,6 +46,10 @@ export interface PlanLimits {
   blogAnalysisDaily: number
   /** 새 글 감시 블로그 수. 서버 PLAN_LIMITS.post_watch_blogs 와 같아야 한다. */
   postWatchBlogs: number
+  /** AI 인용 레이더 자동 확인 키워드 수 / 주기(일), 키워드 추천 후보 수. 서버 PLAN_LIMITS 와 같아야 한다. */
+  citationRadarKeywords: number
+  citationRadarEveryDays: number
+  keywordRecommendCount: number
   searchResultsCount: number
   historyDays: number
   competitorCompare: number
@@ -59,6 +63,9 @@ export const PLAN_LIMITS: Record<Exclude<Plan, 'guest'>, PlanLimits> = {
   free: {
     keywordSearchDaily: 5,  // 3→5 (2026-10-21) — 서버 PLAN_LIMITS 와 같아야 한다
     postWatchBlogs: 1,
+    citationRadarKeywords: 0,
+    citationRadarEveryDays: 0,
+    keywordRecommendCount: 3,
     blogAnalysisDaily: 5,   // 1→5 (2026-10-21) — 비회원(1회)보다 커야 가입할 이유가 생긴다
     searchResultsCount: 5,  // P0: 10→5 결과 제한
     historyDays: 0,
@@ -71,6 +78,9 @@ export const PLAN_LIMITS: Record<Exclude<Plan, 'guest'>, PlanLimits> = {
   basic: {
     keywordSearchDaily: 30,
     postWatchBlogs: 3,
+    citationRadarKeywords: 10,
+    citationRadarEveryDays: 7,
+    keywordRecommendCount: 5,
     blogAnalysisDaily: 10,
     searchResultsCount: 10,
     historyDays: 30,
@@ -83,6 +93,9 @@ export const PLAN_LIMITS: Record<Exclude<Plan, 'guest'>, PlanLimits> = {
   pro: {
     keywordSearchDaily: 100,
     postWatchBlogs: 10,
+    citationRadarKeywords: 30,
+    citationRadarEveryDays: 1,
+    keywordRecommendCount: 8,
     blogAnalysisDaily: 50,
     searchResultsCount: 20,
     historyDays: 90,
@@ -95,6 +108,9 @@ export const PLAN_LIMITS: Record<Exclude<Plan, 'guest'>, PlanLimits> = {
   business: {
     keywordSearchDaily: -1,
     postWatchBlogs: 30,
+    citationRadarKeywords: 100,
+    citationRadarEveryDays: 1,
+    keywordRecommendCount: 8,
     blogAnalysisDaily: -1,
     searchResultsCount: 50,
     historyDays: -1,

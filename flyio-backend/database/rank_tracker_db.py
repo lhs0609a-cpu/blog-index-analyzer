@@ -379,6 +379,14 @@ class RankTrackerDB:
 
     # ============ 키워드 관리 ============
 
+    def get_post_of_keyword(self, post_keyword_id: int) -> Optional[Dict]:
+        """키워드가 달린 포스팅 (소유 확인용)"""
+        with self.get_connection() as conn:
+            row = conn.cursor().execute(
+                "SELECT tp.* FROM tracked_posts tp JOIN post_keywords pk ON pk.tracked_post_id = tp.id "
+                "WHERE pk.id = ?", (post_keyword_id,)).fetchone()
+            return dict(row) if row else None
+
     def add_post_keyword(self, tracked_post_id: int, keyword: str,
                         priority: int = 1, is_manual: bool = False) -> Dict:
         """포스팅 키워드 추가"""
@@ -428,6 +436,27 @@ class RankTrackerDB:
                 ORDER BY tp.published_date DESC, pk.priority ASC
             """, (tracked_blog_id,))
             return [dict(row) for row in cursor.fetchall()]
+
+    def sync_post_keywords(self, tracked_post_id: int, keywords: List[str]) -> List[Dict]:
+        """자동 추출 키워드를 최신 상태로 맞추되 **남는 키워드의 id 는 그대로 둔다.**
+
+        예전에는 매일 새벽 측정이 전부 지우고 다시 넣었다. rank_history 가 이 id 로
+        묶이므로 이력이 하루마다 끊겼고(히스토리·하락 감지가 불가능), 사용자가 직접
+        추가한 키워드까지 함께 지워졌다.
+        """
+        existing = self.get_post_keywords(tracked_post_id)
+        if not keywords:
+            return existing
+        have = {k["keyword"] for k in existing}
+        stale = [k["id"] for k in existing if not k["is_manual"] and k["keyword"] not in keywords]
+        if stale:
+            with self.get_connection() as conn:
+                conn.cursor().executemany(
+                    "DELETE FROM post_keywords WHERE id = ?", [(i,) for i in stale])
+        for i, kw in enumerate(keywords):
+            if kw not in have:
+                self.add_post_keyword(tracked_post_id, kw, priority=i + 1)
+        return self.get_post_keywords(tracked_post_id)
 
     def delete_post_keywords(self, tracked_post_id: int):
         """포스팅의 모든 키워드 삭제"""
@@ -917,66 +946,30 @@ class RankTrackerDB:
             "avg_view_rank": avg_view,
         }
 
-    def detect_lifecycle_alerts(self, tracked_blog_id: int) -> List[Dict]:
-        """
-        시계열 lifecycle 이상 감지 → 알림 후보 반환.
-
-        임계값 (검증 결과 기반 보수적):
-        - 미노출률 ≥ 50% (high)        : 저품질/색인 누락 의심
-        - 평균 인덱싱 지연 ≥ 7일 (medium): 색인 문제
-        - 평균 누락 전환 ≥ 3회 (low)    : 노출 불안정
-
-        반환: [{severity, code, title, message, data}, ...]
-        """
-        stats = self.get_blog_indexing_stats(tracked_blog_id)
-        alerts: List[Dict] = []
-
-        if stats["total_tracked_keywords"] == 0:
-            return alerts
-
-        # 1) 미노출률 — 등록 키워드 중 한 번도 SERP 노출 안 됨
-        never = stats["never_indexed_rate"]
-        if never >= 0.5:
-            alerts.append({
-                "severity": "high",
-                "code": "high_never_indexed",
-                "title": "미노출 비율 50% 이상",
-                "message": (
-                    f"등록한 키워드의 {int(never*100)}%가 한 번도 SERP에 노출되지 않았습니다. "
-                    "저품질 또는 색인 누락이 의심됩니다."
-                ),
-                "data": {"never_indexed_rate": never},
-            })
-
-        # 2) 평균 인덱싱 지연
-        delay = stats["avg_indexing_delay_days"]
-        if delay is not None and delay >= 7:
-            alerts.append({
-                "severity": "medium",
-                "code": "slow_indexing",
-                "title": f"평균 인덱싱 지연 {delay:.0f}일",
-                "message": (
-                    f"발행 후 SERP에 등장하기까지 평균 {delay:.0f}일이 걸립니다. "
-                    "글 구조·키워드 매칭을 점검하세요."
-                ),
-                "data": {"avg_indexing_delay_days": delay},
-            })
-
-        # 3) 누락 전환 — 노출 → 누락 빈도
-        drops = stats["avg_drop_count"]
-        if drops >= 3:
-            alerts.append({
-                "severity": "low",
-                "code": "unstable_exposure",
-                "title": "노출이 자주 빠짐",
-                "message": (
-                    f"포스트가 평균 {drops}회 노출됐다가 다시 빠지고 있습니다. "
-                    "콘텐츠 품질 개선이 필요합니다."
-                ),
-                "data": {"avg_drop_count": drops},
-            })
-
-        return alerts
+    def get_daily_ranks(self, tracked_blog_id: int, days: int = 8) -> List[Dict]:
+        """키워드별 일자별 마지막 측정값 (KST 기준, 오래된 날부터). 순위 하락 감지용."""
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("""
+                SELECT keyword_id, keyword, post_title, post_url, day, rank FROM (
+                    SELECT
+                        pk.id as keyword_id, pk.keyword,
+                        tp.title as post_title, tp.url as post_url,
+                        DATE(rh.checked_at, '+9 hours') as day,
+                        rh.rank_blog_tab as rank,
+                        ROW_NUMBER() OVER (
+                            PARTITION BY pk.id, DATE(rh.checked_at, '+9 hours')
+                            ORDER BY rh.checked_at DESC, rh.id DESC
+                        ) as rn
+                    FROM rank_history rh
+                    JOIN post_keywords pk ON rh.post_keyword_id = pk.id
+                    JOIN tracked_posts tp ON pk.tracked_post_id = tp.id
+                    WHERE tp.tracked_blog_id = ?
+                      AND rh.checked_at >= DATETIME('now', ?)
+                ) WHERE rn = 1
+                ORDER BY keyword_id, day
+            """, (tracked_blog_id, f"-{int(days)} days"))
+            return [dict(row) for row in cursor.fetchall()]
 
     def get_blog_indexing_stats(self, tracked_blog_id: int) -> Dict:
         """
@@ -1017,7 +1010,7 @@ class RankTrackerDB:
                 ever_indexed += 1
             if life["indexing_delay_days"] is not None:
                 delays.append(life["indexing_delay_days"])
-            if life["tracked_days"] > 0:
+            if life.get("tracked_days", 0) > 0:   # 아직 한 번도 못 잰 키워드에는 키가 없다
                 rates.append(life["exposure_rate"])
             drops.append(life["drop_count"])
 
@@ -1088,12 +1081,17 @@ class RankTrackerDB:
             return dict(row) if row else None
 
     def get_user_running_task(self, user_id: int) -> Optional[Dict]:
-        """사용자의 실행 중인 작업 조회"""
+        """사용자의 실행 중인 작업 조회.
+
+        6시간 넘은 'running' 은 재배포로 죽은 작업이다. 세면 그 사용자는 영원히
+        "이미 실행 중"에 걸려 수동 확인도 매일 측정도 못 받는다.
+        """
         with self.get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute("""
                 SELECT * FROM rank_check_tasks
                 WHERE user_id = ? AND status = 'running'
+                  AND created_at >= DATETIME('now', '-6 hours')
                 ORDER BY created_at DESC
                 LIMIT 1
             """, (user_id,))

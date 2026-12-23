@@ -14,6 +14,11 @@ export interface PlanInfo {
     blog_analysis_daily: number
     /** 새 글 감시 블로그 수 (서버 PLAN_LIMITS.post_watch_blogs) */
     post_watch_blogs?: number
+    /** AI 인용 레이더 자동 확인 키워드 수 / 확인 주기(일) */
+    citation_radar_keywords?: number
+    citation_radar_every_days?: number
+    /** 키워드 추천 1회에 판정하는 후보 수 */
+    keyword_recommend_count?: number
     search_results_count: number
     history_days: number
     competitor_compare: number

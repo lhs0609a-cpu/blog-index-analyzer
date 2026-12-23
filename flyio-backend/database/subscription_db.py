@@ -65,6 +65,11 @@ PLAN_LIMITS = {
         "api_access": False,
         "team_members": 1,
         # 순위 추적 기능 - 무료는 비활성화 (유료 전용)
+        # AI 인용 레이더 — 자동으로 다시 확인할 키워드 수 / 확인 주기(일)
+        "citation_radar_keywords": 0,
+        "citation_radar_every_days": 0,
+        # 키워드 추천 1회에 실제로 판정하는 후보 수 (판정 하나가 최대 수 분)
+        "keyword_recommend_count": 3,
         "rank_tracking_blogs": 0,       # 1 → 0 (유료 전용)
         "rank_check_daily": 0,          # 1 → 0 (유료 전용)
         "rank_history_days": 0,         # 7 → 0 (유료 전용)
@@ -95,6 +100,11 @@ PLAN_LIMITS = {
         "api_access": False,
         "team_members": 1,
         # 순위 추적 기능
+        # AI 인용 레이더 — 자동으로 다시 확인할 키워드 수 / 확인 주기(일)
+        "citation_radar_keywords": 10,
+        "citation_radar_every_days": 7,
+        # 키워드 추천 1회에 실제로 판정하는 후보 수 (판정 하나가 최대 수 분)
+        "keyword_recommend_count": 5,
         "rank_tracking_blogs": 3,
         "rank_check_daily": 5,
         "rank_history_days": 30,
@@ -120,6 +130,11 @@ PLAN_LIMITS = {
         "api_access": False,
         "team_members": 3,
         # 순위 추적 기능
+        # AI 인용 레이더 — 자동으로 다시 확인할 키워드 수 / 확인 주기(일)
+        "citation_radar_keywords": 30,
+        "citation_radar_every_days": 1,
+        # 키워드 추천 1회에 실제로 판정하는 후보 수 (판정 하나가 최대 수 분)
+        "keyword_recommend_count": 8,
         "rank_tracking_blogs": 10,
         "rank_check_daily": 20,
         "rank_history_days": 90,
@@ -145,6 +160,11 @@ PLAN_LIMITS = {
         "api_access": True,
         "team_members": 10,
         # 순위 추적 기능
+        # AI 인용 레이더 — 자동으로 다시 확인할 키워드 수 / 확인 주기(일)
+        "citation_radar_keywords": 100,
+        "citation_radar_every_days": 1,
+        # 키워드 추천 1회에 실제로 판정하는 후보 수 (판정 하나가 최대 수 분)
+        "keyword_recommend_count": 8,
         "rank_tracking_blogs": -1,   # 무제한
         "rank_check_daily": -1,      # 무제한
         "rank_history_days": -1,     # 무제한

@@ -18,10 +18,33 @@ import io
 
 from database.rank_tracker_db import get_rank_tracker_db
 from database.subscription_db import get_user_subscription, PLAN_LIMITS, PlanType
-from routers.auth import get_current_user_optional
+from routers.auth_deps import get_current_user
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+
+
+def own_user_id(
+    user_id: int = Query(..., description="사용자 ID"),
+    current_user: dict = Depends(get_current_user),
+) -> int:
+    """주소의 user_id 는 본인 것만. 예전에는 번호만 알면 남의 블로그를 보고 지울 수 있었다."""
+    if current_user["id"] != user_id:
+        raise HTTPException(status_code=403, detail="본인의 정보만 볼 수 있습니다")
+    return user_id
+
+
+def _own_task(task_id: str, current_user: dict) -> dict:
+    task = get_rank_tracker_db().get_task_status(task_id)
+    if not task or task["user_id"] != current_user["id"]:
+        raise HTTPException(status_code=404, detail="작업을 찾을 수 없습니다.")
+    return task
+
+
+def _require_own_post(post: Optional[dict], user_id: int) -> None:
+    blog = post and get_rank_tracker_db().get_tracked_blog_by_id(post["tracked_blog_id"])
+    if not blog or blog["user_id"] != user_id:
+        raise HTTPException(status_code=404, detail="포스팅을 찾을 수 없습니다.")
 
 
 # ============ Pydantic 모델 ============
@@ -122,7 +145,7 @@ def check_plan_limit(user_id: int, limit_type: str) -> dict:
 
 @router.get("/blogs")
 async def get_tracked_blogs(
-    user_id: int = Query(..., description="사용자 ID")
+    user_id: int = Depends(own_user_id)
 ):
     """사용자의 추적 블로그 목록 조회"""
     db = get_rank_tracker_db()
@@ -146,7 +169,7 @@ async def get_tracked_blogs(
 @router.post("/blogs")
 async def register_blog(
     request: BlogRegisterRequest,
-    user_id: int = Query(..., description="사용자 ID")
+    user_id: int = Depends(own_user_id)
 ):
     """추적 블로그 등록"""
     db = get_rank_tracker_db()
@@ -167,19 +190,9 @@ async def register_blog(
                 }
             )
 
-    # 블로그 정보 가져오기 (RSS에서)
-    blog_name = None
-    try:
-        from services.blog_scraper import BlogScraper
-        scraper = BlogScraper()
-        blog_info = await scraper.get_blog_info(request.blog_id)
-        if blog_info:
-            blog_name = blog_info.get('blog_name')
-    except Exception as e:
-        logger.warning(f"Failed to get blog info: {e}")
-
-    # 블로그 등록
-    blog = db.add_tracked_blog(user_id, request.blog_id, blog_name)
+    # 주소를 통째로 붙여넣어도 받는다. 그대로 저장하면 순위 비교가 영영 안 맞는다.
+    from services.keyword_verdict import normalize_blog_id
+    blog = db.add_tracked_blog(user_id, normalize_blog_id(request.blog_id))
 
     return {
         "success": True,
@@ -191,7 +204,7 @@ async def register_blog(
 @router.get("/blogs/{blog_id}")
 async def get_tracked_blog_detail(
     blog_id: str,
-    user_id: int = Query(..., description="사용자 ID")
+    user_id: int = Depends(own_user_id)
 ):
     """추적 블로그 상세 정보"""
     db = get_rank_tracker_db()
@@ -213,7 +226,7 @@ async def get_tracked_blog_detail(
 @router.delete("/blogs/{blog_id}")
 async def delete_tracked_blog(
     blog_id: str,
-    user_id: int = Query(..., description="사용자 ID")
+    user_id: int = Depends(own_user_id)
 ):
     """추적 블로그 삭제"""
     db = get_rank_tracker_db()
@@ -232,7 +245,7 @@ async def start_rank_check(
     blog_id: str,
     request: RankCheckRequest,
     background_tasks: BackgroundTasks,
-    user_id: int = Query(..., description="사용자 ID")
+    user_id: int = Depends(own_user_id)
 ):
     """순위 확인 시작"""
     db = get_rank_tracker_db()
@@ -278,13 +291,9 @@ async def start_rank_check(
 
 
 @router.get("/status/{task_id}")
-async def get_task_status(task_id: str):
+async def get_task_status(task_id: str, current_user: dict = Depends(get_current_user)):
     """작업 진행 상태 조회"""
-    db = get_rank_tracker_db()
-    task = db.get_task_status(task_id)
-
-    if not task:
-        raise HTTPException(status_code=404, detail="작업을 찾을 수 없습니다.")
+    task = _own_task(task_id, current_user)
 
     return {
         "task_id": task['task_id'],
@@ -300,13 +309,10 @@ async def get_task_status(task_id: str):
 
 
 @router.post("/stop/{task_id}")
-async def stop_rank_check(task_id: str):
+async def stop_rank_check(task_id: str, current_user: dict = Depends(get_current_user)):
     """순위 확인 중지 (현재는 상태만 변경)"""
     db = get_rank_tracker_db()
-    task = db.get_task_status(task_id)
-
-    if not task:
-        raise HTTPException(status_code=404, detail="작업을 찾을 수 없습니다.")
+    task = _own_task(task_id, current_user)
 
     if task['status'] != 'running':
         return {"success": False, "message": "실행 중인 작업이 아닙니다."}
@@ -321,7 +327,7 @@ async def stop_rank_check(task_id: str):
 @router.get("/results/{blog_id}")
 async def get_rank_results(
     blog_id: str,
-    user_id: int = Query(..., description="사용자 ID")
+    user_id: int = Depends(own_user_id)
 ):
     """순위 결과 조회"""
     db = get_rank_tracker_db()
@@ -365,7 +371,7 @@ async def get_rank_results(
 @router.get("/history/{blog_id}")
 async def get_rank_history(
     blog_id: str,
-    user_id: int = Query(..., description="사용자 ID"),
+    user_id: int = Depends(own_user_id),
     days: int = Query(30, description="조회 기간 (일)")
 ):
     """순위 히스토리 조회"""
@@ -392,7 +398,7 @@ async def get_rank_history(
 @router.get("/statistics/{blog_id}")
 async def get_statistics(
     blog_id: str,
-    user_id: int = Query(..., description="사용자 ID")
+    user_id: int = Depends(own_user_id)
 ):
     """블로그 순위 통계"""
     db = get_rank_tracker_db()
@@ -409,7 +415,7 @@ async def get_statistics(
 # ============ B-2 검증 결과 활용: 노출 유지일수 + 인덱싱 속도 ============
 
 @router.get("/lifecycle/{post_keyword_id}")
-async def get_post_lifecycle(post_keyword_id: int):
+async def get_post_lifecycle(post_keyword_id: int, current_user: dict = Depends(get_current_user)):
     """
     포스트-키워드 페어의 SERP lifecycle.
 
@@ -420,6 +426,7 @@ async def get_post_lifecycle(post_keyword_id: int):
     - 노출 유지율, 누락 전환 횟수
     """
     db = get_rank_tracker_db()
+    _require_own_post(db.get_post_of_keyword(post_keyword_id), current_user["id"])
     return db.get_post_lifecycle(post_keyword_id)
 
 
@@ -463,12 +470,14 @@ async def admin_measure_all(
         if user_id:
             cursor.execute("""
                 SELECT id, user_id, blog_id, blog_name FROM tracked_blogs
-                WHERE is_active = 1 AND user_id = ? LIMIT ?
+                WHERE is_active = 1 AND user_id = ?
+                ORDER BY COALESCE(last_checked_at, '') LIMIT ?
             """, (user_id, max_blogs))
         else:
             cursor.execute("""
                 SELECT id, user_id, blog_id, blog_name FROM tracked_blogs
-                WHERE is_active = 1 LIMIT ?
+                WHERE is_active = 1
+                ORDER BY COALESCE(last_checked_at, '') LIMIT ?
             """, (max_blogs,))
         blogs = [dict(r) for r in cursor.fetchall()]
 
@@ -476,10 +485,12 @@ async def admin_measure_all(
         return {"success": True, "queued": 0, "message": "측정할 활성 블로그가 없습니다."}
 
     # 백그라운드로 각 블로그 측정 작업 큐
+    # 진행 중 여부는 **큐에 넣기 전에** 본다. 루프 안에서 보면 방금 넣은 첫 블로그의
+    # 작업에 걸려, 블로그가 여러 개인 사용자는 하루에 하나만 측정됐다.
+    busy = {uid for uid in {b["user_id"] for b in blogs} if db.get_user_running_task(uid)}
     queued = 0
     for b in blogs:
-        # 동일 사용자 진행 중 작업 있으면 스킵
-        if db.get_user_running_task(b["user_id"]):
+        if b["user_id"] in busy:
             logger.info(f"User {b['user_id']} already has running task, skipping {b['blog_id']}")
             continue
         task_id = f"cron-{uuid.uuid4().hex[:12]}"
@@ -507,7 +518,7 @@ async def admin_measure_all(
 @router.get("/indexing-stats/{blog_id}")
 async def get_blog_indexing_stats(
     blog_id: str,
-    user_id: int = Query(..., description="사용자 ID")
+    user_id: int = Depends(own_user_id)
 ):
     """
     블로그 전체 인덱싱 통계.
@@ -537,15 +548,13 @@ async def get_blog_indexing_stats(
 @router.post("/keywords")
 async def add_keyword(
     request: KeywordAddRequest,
-    user_id: int = Query(..., description="사용자 ID")
+    user_id: int = Depends(own_user_id)
 ):
     """키워드 수동 추가"""
     db = get_rank_tracker_db()
 
     # 포스팅 확인
-    post = db.get_tracked_post_by_id(request.post_id)
-    if not post:
-        raise HTTPException(status_code=404, detail="포스팅을 찾을 수 없습니다.")
+    _require_own_post(db.get_tracked_post_by_id(request.post_id), user_id)
 
     keyword = db.add_post_keyword(
         request.post_id,
@@ -564,7 +573,7 @@ async def add_keyword(
 @router.get("/keywords/{blog_id}")
 async def get_keywords(
     blog_id: str,
-    user_id: int = Query(..., description="사용자 ID")
+    user_id: int = Depends(own_user_id)
 ):
     """블로그의 모든 키워드 조회"""
     db = get_rank_tracker_db()
@@ -587,7 +596,7 @@ async def get_keywords(
 @router.get("/export/{blog_id}")
 async def export_to_excel(
     blog_id: str,
-    user_id: int = Query(..., description="사용자 ID")
+    user_id: int = Depends(own_user_id)
 ):
     """Excel 파일 내보내기"""
     db = get_rank_tracker_db()
@@ -687,11 +696,20 @@ async def run_rank_check(task_id: str, tracked_blog_id: int, blog_id: str,
     try:
         logger.info(f"Starting rank check for blog {blog_id}, task {task_id}")
 
-        # 1. 포스팅 수집
-        from services.blog_scraper import BlogScraper
-        scraper = BlogScraper()
+        # 1. 포스팅 수집 (RSS)
+        # 예전 코드는 존재하지 않는 BlogScraper 클래스를 불러 **모든 측정이 여기서 죽었다.**
+        from routers.content_lifespan import fetch_blog_posts_via_rss
+        from services.post_watch import extract_log_no
 
-        posts = await scraper.get_blog_posts(blog_id, max_posts)
+        posts = []
+        for p in (await fetch_blog_posts_via_rss(blog_id))[:max_posts]:
+            log_no = extract_log_no(p["link"])
+            if log_no:
+                posts.append({
+                    "post_id": log_no, "title": p["title"],
+                    "url": f"https://blog.naver.com/{blog_id}/{log_no}",
+                    "published_date": p["pubDate"].isoformat() if p.get("pubDate") else None,
+                })
         if not posts:
             db.complete_task(task_id, "포스팅을 찾을 수 없습니다.")
             return
@@ -713,25 +731,10 @@ async def run_rank_check(task_id: str, tracked_blog_id: int, blog_id: str,
                 post.get('published_date')
             )
 
-            # 키워드 추출 (force_refresh면 기존 키워드 삭제)
-            if force_refresh:
-                db.delete_post_keywords(saved_post['id'])
-
-            existing_keywords = db.get_post_keywords(saved_post['id'])
-            if not existing_keywords or force_refresh:
-                keywords = extractor.extract(post.get('title', ''))
-                for i, kw in enumerate(keywords[:2]):  # 최대 2개
-                    keyword_data = db.add_post_keyword(saved_post['id'], kw, priority=i+1)
-                    all_keywords.append({
-                        **keyword_data,
-                        'post_url': saved_post['url']
-                    })
-            else:
-                for kw in existing_keywords:
-                    all_keywords.append({
-                        **kw,
-                        'post_url': saved_post['url']
-                    })
+            # 키워드 동기화 — 지우고 다시 넣지 않는다(이력이 id 로 묶여 있다)
+            keywords = extractor.extract(post.get('title', ''))[:2]
+            for kw in db.sync_post_keywords(saved_post['id'], keywords):
+                all_keywords.append({**kw, 'post_url': saved_post['url']})
 
         # 총 키워드 수 업데이트
         total_keywords = len(all_keywords)
@@ -747,13 +750,19 @@ async def run_rank_check(task_id: str, tracked_blog_id: int, blog_id: str,
         # 3. 순위 조회
         from services.rank_checker import RankChecker
         checker = RankChecker()
+        measured = 0
 
         for i, kw_data in enumerate(all_keywords):
             db.update_task_progress(task_id, i, kw_data['keyword'])
 
             try:
                 # 블로그탭 순위
-                blog_rank = await checker.check_blog_tab_rank(kw_data['keyword'], blog_id)
+                ok, blog_rank = await checker.measure_blog_tab_rank(kw_data['keyword'], blog_id)
+                if not ok:
+                    # 못 잰 것을 '미노출'로 저장하지 않는다 — 거짓 하락 알림이 된다.
+                    await asyncio.sleep(0.5)
+                    continue
+                measured += 1
 
                 # VIEW탭 순위
                 view_rank = await checker.check_view_tab_rank(kw_data['keyword'], kw_data['post_url'])
@@ -769,15 +778,20 @@ async def run_rank_check(task_id: str, tracked_blog_id: int, blog_id: str,
             # Rate limiting
             await asyncio.sleep(0.5)
 
+        await checker.close()
+        if all_keywords and not measured:
+            db.complete_task(task_id, "네이버 검색 조회에 실패했습니다. 잠시 후 다시 시도해주세요.")
+            return
+
         # 4. 완료 처리
         db.update_tracked_blog(tracked_blog_id, last_checked_at=datetime.now().isoformat())
         db.complete_task(task_id)
 
         logger.info(f"Rank check completed for blog {blog_id}")
 
-        # 5. B-2 lifecycle 이상 감지 → 사용자 알림
+        # 5. 순위 하락 감지 → 사용자 알림
         try:
-            await _trigger_lifecycle_alerts(db, tracked_blog_id, blog_id)
+            await _send_rank_drop_alert(db, tracked_blog_id, blog_id)
         except Exception as alert_err:
             logger.warning(f"Alert trigger failed for {blog_id}: {alert_err}")
 
@@ -786,52 +800,39 @@ async def run_rank_check(task_id: str, tracked_blog_id: int, blog_id: str,
         db.complete_task(task_id, str(e))
 
 
-async def _trigger_lifecycle_alerts(db, tracked_blog_id: int, blog_id: str):
-    """측정 완료 직후 lifecycle 이상 감지하고 새 알림 생성.
+async def _send_rank_drop_alert(db, tracked_blog_id: int, blog_id: str):
+    """이틀 연속 확인된 순위 하락을 모아 한 통으로 보낸다 (rank_alert 플랜만)."""
+    from services.plan_limits import limits_for_user
+    from services.rank_drop import describe, detect_rank_drops
+    from services.user_alerts import send_alert
 
-    중복 방지: 같은 코드의 알림이 24시간 이내 있으면 skip.
-    """
-    alerts = db.detect_lifecycle_alerts(tracked_blog_id)
-    if not alerts:
+    blog = db.get_tracked_blog_by_id(tracked_blog_id)
+    if not blog or not limits_for_user(blog["user_id"]).get("rank_alert"):
+        return
+    drops = detect_rank_drops(db.get_daily_ranks(tracked_blog_id))
+    if not drops:
         return
 
-    # 사용자 ID 조회
-    with db.get_connection() as conn:
-        cur = conn.cursor()
-        cur.execute("SELECT user_id FROM tracked_blogs WHERE id = ?", (tracked_blog_id,))
-        row = cur.fetchone()
-        if not row:
-            return
-        user_id = row["user_id"]
-
+    # 같은 날 다시 측정하면 같은 하락이 또 걸린다 — 최근에 보낸 키워드는 뺀다.
     from database.notification_db import get_notification_db
-    ndb = get_notification_db()
+    cutoff = (datetime.utcnow() - timedelta(days=2)).strftime("%Y-%m-%d %H:%M:%S")
+    sent = set()
+    for n in get_notification_db().get_user_notifications(str(blog["user_id"]), limit=50, category="alert"):
+        if n["created_at"] >= cutoff and (n.get("data") or {}).get("kind") == "rank_drop":
+            sent.update(n["data"].get("keyword_ids") or [])
+    drops = [d for d in drops if d["keyword_id"] not in sent]
+    if not drops:
+        return
 
-    # 최근 24h 내 같은 code 알림이 이미 있는지 검사 (스팸 방지)
-    recent = ndb.get_user_notifications(str(user_id), limit=20, category="serp_lifecycle")
-    recent_codes = set()
-    cutoff_iso = (datetime.now() - timedelta(hours=24)).isoformat() if hasattr(datetime, 'now') else None
-    for n in recent or []:
-        try:
-            d = json.loads(n.get("data") or "{}") if isinstance(n.get("data"), str) else (n.get("data") or {})
-            code = d.get("code")
-            if code and (not cutoff_iso or n.get("created_at", "") >= cutoff_iso):
-                recent_codes.add(code)
-        except Exception:
-            pass
-
-    for alert in alerts:
-        if alert["code"] in recent_codes:
-            continue
-        try:
-            ndb.create_notification(
-                user_id=str(user_id),
-                notification_type="alert",
-                category="serp_lifecycle",
-                title=f"[{blog_id}] {alert['title']}",
-                message=alert["message"],
-                data={"blog_id": blog_id, "code": alert["code"], **alert.get("data", {}), "severity": alert["severity"]},
-            )
-            logger.info(f"Alert created for {blog_id}: {alert['code']}")
-        except Exception as e:
-            logger.warning(f"Failed to create notification: {e}")
+    lines = [describe(d) for d in drops[:10]]
+    if len(drops) > 10:
+        lines.append(f"그 외 {len(drops) - 10}개")
+    result = await asyncio.to_thread(
+        send_alert, blog["user_id"], kind="rank_drop",
+        title=f"순위가 내려간 키워드 {len(drops)}개 — {blog.get('blog_name') or blog_id}",
+        intro="이틀 연속 확인된 하락만 모았습니다.",
+        lines=lines, path=f"/dashboard/rank-tracker/{blog_id}",
+        footnote="네이버 검색 API 상위 10위 기준입니다. 실제 검색 화면의 순서와 다를 수 있습니다.",
+        data={"blog_id": blog_id, "keyword_ids": [d["keyword_id"] for d in drops]},
+    )
+    logger.info(f"[rank-alert] blog={blog_id} drops={len(drops)} delivered={result}")

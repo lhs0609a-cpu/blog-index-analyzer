@@ -6,7 +6,7 @@ import os
 import re
 import asyncio
 import aiohttp
-from typing import Optional, List, Dict
+from typing import Optional, List, Dict, Tuple
 from urllib.parse import quote, urlparse
 import logging
 
@@ -73,11 +73,23 @@ class RankChecker:
             max_results: 최대 검색 범위
 
         Returns:
-            순위 (1-based) 또는 None (미노출)
+            순위 (1-based) 또는 None (미노출 **또는 측정 실패**).
+            둘을 구분해야 하면 measure_blog_tab_rank 를 쓴다.
+        """
+        _, rank = await self.measure_blog_tab_rank(keyword, target_blog_id, max_results)
+        return rank
+
+    async def measure_blog_tab_rank(self, keyword: str, target_blog_id: str,
+                                    max_results: int = 10) -> Tuple[bool, Optional[int]]:
+        """(측정 성공 여부, 순위).
+
+        (True, None) 은 '조회했는데 없었다', (False, None) 은 '못 쟀다' 다. 이 둘을
+        같은 None 으로 저장하면 네이버 API 가 잠깐 실패한 날이 '전 키워드 노출 탈락'
+        으로 기록되고, 순위 하락 알림이 거짓말을 한다.
         """
         if not self.NAVER_CLIENT_ID or not self.NAVER_CLIENT_SECRET:
             logger.warning("Naver API credentials not configured")
-            return None
+            return False, None
 
         try:
             session = await self._get_session()
@@ -97,7 +109,7 @@ class RankChecker:
             async with session.get(url, params=params, headers=headers) as response:
                 if response.status != 200:
                     logger.error(f"Naver API error: {response.status}")
-                    return None
+                    return False, None
 
                 data = await response.json()
                 items = data.get('items', [])
@@ -110,20 +122,20 @@ class RankChecker:
                     if 'blog.naver.com' in blog_link:
                         match = re.search(r'blog\.naver\.com/([^/?]+)', blog_link)
                         if match and match.group(1) == target_blog_id:
-                            return i
+                            return True, i
 
                     # postURL에서도 확인
-                    if f'blog.naver.com/{target_blog_id}' in blog_link:
-                        return i
+                    if re.search(rf'blog\.naver\.com/{re.escape(target_blog_id)}(?:[/?]|$)', blog_link):
+                        return True, i
 
-                return None  # 미노출
+                return True, None  # 미노출
 
         except asyncio.TimeoutError:
             logger.warning(f"Timeout checking blog tab rank for keyword: {keyword}")
-            return None
+            return False, None
         except Exception as e:
             logger.error(f"Error checking blog tab rank: {e}")
-            return None
+            return False, None
 
     async def check_view_tab_rank(self, keyword: str, target_url: str,
                                   max_results: int = 10) -> Optional[int]:

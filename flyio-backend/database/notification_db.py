@@ -295,7 +295,8 @@ class NotificationDB:
         try:
             cursor = conn.cursor()
 
-            query = "SELECT * FROM notifications WHERE user_id = ?"
+            # serp_lifecycle 은 하루짜리 이력으로 만든 옛 알림이라 틀렸다 — 보여주지 않는다.
+            query = "SELECT * FROM notifications WHERE user_id = ? AND category != 'serp_lifecycle'"
             params = [user_id]
 
             if not include_read:
@@ -328,14 +329,14 @@ class NotificationDB:
             cursor = conn.cursor()
             cursor.execute("""
                 SELECT COUNT(*) as cnt FROM notifications
-                WHERE user_id = ? AND is_read = 0
+                WHERE user_id = ? AND is_read = 0 AND category != 'serp_lifecycle'
                   AND (expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP)
             """, (user_id,))
             return cursor.fetchone()['cnt']
         finally:
             conn.close()
 
-    def mark_as_read(self, notification_id: int) -> bool:
+    def mark_as_read(self, notification_id: int, user_id: str) -> bool:
         """알림 읽음 처리"""
         conn = self._get_connection()
         try:
@@ -343,8 +344,8 @@ class NotificationDB:
             cursor.execute("""
                 UPDATE notifications
                 SET is_read = 1, read_at = CURRENT_TIMESTAMP
-                WHERE id = ?
-            """, (notification_id,))
+                WHERE id = ? AND user_id = ?
+            """, (notification_id, user_id))
             conn.commit()
             return cursor.rowcount > 0
         finally:
@@ -365,12 +366,12 @@ class NotificationDB:
         finally:
             conn.close()
 
-    def delete_notification(self, notification_id: int) -> bool:
+    def delete_notification(self, notification_id: int, user_id: str) -> bool:
         """알림 삭제"""
         conn = self._get_connection()
         try:
             cursor = conn.cursor()
-            cursor.execute("DELETE FROM notifications WHERE id = ?", (notification_id,))
+            cursor.execute("DELETE FROM notifications WHERE id = ? AND user_id = ?", (notification_id, user_id))
             conn.commit()
             return cursor.rowcount > 0
         finally:

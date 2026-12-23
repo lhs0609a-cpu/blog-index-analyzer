@@ -39,6 +39,9 @@ const DEFAULT_PLANS: PlanInfo[] = (['free', 'basic', 'pro', 'business'] as const
       keyword_search_daily: limits.keywordSearchDaily,
       blog_analysis_daily: limits.blogAnalysisDaily,
       post_watch_blogs: limits.postWatchBlogs,
+      citation_radar_keywords: limits.citationRadarKeywords,
+      citation_radar_every_days: limits.citationRadarEveryDays,
+      keyword_recommend_count: limits.keywordRecommendCount,
       search_results_count: limits.searchResultsCount,
       history_days: limits.historyDays,
       competitor_compare: limits.competitorCompare,
@@ -302,7 +305,7 @@ export default function PricingPage() {
             </p>
           </div>
 
-          <div className="mx-auto grid max-w-4xl gap-4 md:grid-cols-3">
+          <div className="mx-auto grid max-w-5xl gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {[
               {
                 t: `진단 하루 ${PLAN_LIMITS.pro.blogAnalysisDaily}회`,
@@ -314,7 +317,11 @@ export default function PricingPage() {
               },
               {
                 t: '순위 추적 & 알림',
-                d: '지켜보던 키워드가 밀리면 알려 줍니다. 매일 직접 검색해 볼 필요가 없습니다.',
+                d: '지켜보던 키워드가 밀리면 알려 줍니다. 매일 직접 검색해 볼 필요가 없습니다(Pro 이상).',
+              },
+              {
+                t: 'AI 인용 레이더',
+                d: '네이버 AI 브리핑에 인용되던 글이 출처에서 빠지면 알려 줍니다(베이직 이상).',
               },
             ].map((c) => (
               <div key={c.t} className="ds-panel p-6">
@@ -496,6 +503,27 @@ export default function PricingPage() {
                       {plan.features.post_watch_blogs === -1
                         ? '무제한'
                         : `블로그 ${plan.features.post_watch_blogs ?? 1}개`}
+                    </span>
+                  </li>
+                  <li className="flex items-center gap-3">
+                    {plan.features.citation_radar_keywords ? (
+                      <Check className="w-5 h-5 text-green-500 flex-shrink-0 gi3d" />
+                    ) : (
+                      <X className="w-5 h-5 text-gray-300 flex-shrink-0 gi3d" />
+                    )}
+                    <span className={`text-sm ${plan.features.citation_radar_keywords ? '' : 'text-gray-400'}`}>
+                      AI 인용 알림
+                      {plan.features.citation_radar_keywords
+                        ? ` 키워드 ${plan.features.citation_radar_keywords}개 · ${
+                            plan.features.citation_radar_every_days === 1 ? '매일' : '매주'
+                          }`
+                        : ''}
+                    </span>
+                  </li>
+                  <li className="flex items-center gap-3">
+                    <Check className="w-5 h-5 text-green-500 flex-shrink-0 gi3d" />
+                    <span className="text-sm">
+                      맞춤 키워드 추천 한 번에 {plan.features.keyword_recommend_count ?? 3}개
                     </span>
                   </li>
                   <li className="flex items-center gap-3">

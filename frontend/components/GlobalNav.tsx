@@ -25,6 +25,7 @@ import {
 } from 'lucide-react'
 import { useAuthStore } from '@/lib/stores/auth'
 import UsageIndicator from './UsageIndicator'
+import NotificationCenter from './NotificationCenter'
 import { BlspiMark } from './BlspiLogo'
 import toast from 'react-hot-toast'
 
@@ -53,6 +54,23 @@ const navItems = [
     badge: 'NEW',
     badgeColor: 'bg-emerald-500 text-white',
     description: '이 키워드로 1페이지 가능한지 실제 검색결과로 판정'
+  },
+  {
+    label: 'AI 인용',
+    href: '/citation-radar',
+    icon: Sparkles,
+    badge: 'NEW',
+    badgeColor: 'bg-emerald-500 text-white',
+    description: '네이버 AI 브리핑이 내 글을 인용하는지 확인'
+  },
+  {
+    label: '키워드 추천',
+    href: '/keyword-recommend',
+    icon: Target,
+    more: true,
+    badge: 'NEW',
+    badgeColor: 'bg-emerald-500 text-white',
+    description: '내 글 주제에서 노려볼 만한 키워드 찾기'
   },
   {
     label: '누락 진단',
@@ -279,6 +297,7 @@ export default function GlobalNav() {
                   <div className="hidden md:block">
                     <UsageIndicator />
                   </div>
+                  <NotificationCenter />
                   <Link href="/pricing" className="hidden md:block">
                     <motion.button
                       whileHover={{ scale: 1.05 }}

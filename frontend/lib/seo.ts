@@ -133,6 +133,8 @@ export const PUBLIC_ROUTES: Array<{
   { path: '/analyze', changeFrequency: 'weekly', priority: 0.9 },
   { path: '/keyword-search', changeFrequency: 'weekly', priority: 0.9 },
   { path: '/keyword-check', changeFrequency: 'weekly', priority: 0.9 },
+  { path: '/citation-radar', changeFrequency: 'weekly', priority: 0.9 },
+  { path: '/keyword-recommend', changeFrequency: 'weekly', priority: 0.9 },
   { path: '/blog-check', changeFrequency: 'weekly', priority: 0.9 },
   { path: '/draft-check', changeFrequency: 'weekly', priority: 0.9 },
   // 프로그래매틱 키워드 페이지의 입구. 여기가 없으면 그 페이지들이 고아가 된다.
