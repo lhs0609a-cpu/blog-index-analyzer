@@ -42,6 +42,8 @@ const DEFAULT_PLANS: PlanInfo[] = (['free', 'basic', 'pro', 'business'] as const
       citation_radar_keywords: limits.citationRadarKeywords,
       citation_radar_every_days: limits.citationRadarEveryDays,
       keyword_recommend_count: limits.keywordRecommendCount,
+      near_page_keywords: limits.nearPageKeywords,
+      near_page_compare_daily: limits.nearPageCompareDaily,
       search_results_count: limits.searchResultsCount,
       history_days: limits.historyDays,
       competitor_compare: limits.competitorCompare,
@@ -524,6 +526,12 @@ export default function PricingPage() {
                     <Check className="w-5 h-5 text-green-500 flex-shrink-0 gi3d" />
                     <span className="text-sm">
                       맞춤 키워드 추천 한 번에 {plan.features.keyword_recommend_count ?? 3}개
+                    </span>
+                  </li>
+                  <li className="flex items-center gap-3">
+                    <Check className="w-5 h-5 text-green-500 flex-shrink-0 gi3d" />
+                    <span className="text-sm">
+                      상위 글과 비교 하루 {plan.features.near_page_compare_daily ?? 1}회
                     </span>
                   </li>
                   <li className="flex items-center gap-3">

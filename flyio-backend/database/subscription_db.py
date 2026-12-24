@@ -70,6 +70,10 @@ PLAN_LIMITS = {
         "citation_radar_every_days": 0,
         # 키워드 추천 1회에 실제로 판정하는 후보 수 (판정 하나가 최대 수 분)
         "keyword_recommend_count": 3,
+        # 1페이지 근접 글 — 한 번에 순위를 잴 키워드 수 / 하루 찾기 횟수 / 하루 비교 횟수
+        "near_page_keywords": 3,
+        "near_page_scan_daily": 1,
+        "near_page_compare_daily": 1,
         "rank_tracking_blogs": 0,       # 1 → 0 (유료 전용)
         "rank_check_daily": 0,          # 1 → 0 (유료 전용)
         "rank_history_days": 0,         # 7 → 0 (유료 전용)
@@ -105,6 +109,10 @@ PLAN_LIMITS = {
         "citation_radar_every_days": 7,
         # 키워드 추천 1회에 실제로 판정하는 후보 수 (판정 하나가 최대 수 분)
         "keyword_recommend_count": 5,
+        # 1페이지 근접 글 — 한 번에 순위를 잴 키워드 수 / 하루 찾기 횟수 / 하루 비교 횟수
+        "near_page_keywords": 8,
+        "near_page_scan_daily": 2,
+        "near_page_compare_daily": 5,
         "rank_tracking_blogs": 3,
         "rank_check_daily": 5,
         "rank_history_days": 30,
@@ -135,6 +143,10 @@ PLAN_LIMITS = {
         "citation_radar_every_days": 1,
         # 키워드 추천 1회에 실제로 판정하는 후보 수 (판정 하나가 최대 수 분)
         "keyword_recommend_count": 8,
+        # 1페이지 근접 글 — 한 번에 순위를 잴 키워드 수 / 하루 찾기 횟수 / 하루 비교 횟수
+        "near_page_keywords": 15,
+        "near_page_scan_daily": 5,
+        "near_page_compare_daily": 20,
         "rank_tracking_blogs": 10,
         "rank_check_daily": 20,
         "rank_history_days": 90,
@@ -165,6 +177,10 @@ PLAN_LIMITS = {
         "citation_radar_every_days": 1,
         # 키워드 추천 1회에 실제로 판정하는 후보 수 (판정 하나가 최대 수 분)
         "keyword_recommend_count": 8,
+        # 1페이지 근접 글 — 한 번에 순위를 잴 키워드 수 / 하루 찾기 횟수 / 하루 비교 횟수
+        "near_page_keywords": 15,
+        "near_page_scan_daily": 10,
+        "near_page_compare_daily": 50,
         "rank_tracking_blogs": -1,   # 무제한
         "rank_check_daily": -1,      # 무제한
         "rank_history_days": -1,     # 무제한

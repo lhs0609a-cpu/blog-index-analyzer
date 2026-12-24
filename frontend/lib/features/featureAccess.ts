@@ -50,6 +50,9 @@ export interface PlanLimits {
   citationRadarKeywords: number
   citationRadarEveryDays: number
   keywordRecommendCount: number
+  /** 1페이지 근접 글: 한 번에 재는 키워드 수 / 하루 비교 횟수. 서버 near_page_* 와 같아야 한다. */
+  nearPageKeywords: number
+  nearPageCompareDaily: number
   searchResultsCount: number
   historyDays: number
   competitorCompare: number
@@ -66,6 +69,8 @@ export const PLAN_LIMITS: Record<Exclude<Plan, 'guest'>, PlanLimits> = {
     citationRadarKeywords: 0,
     citationRadarEveryDays: 0,
     keywordRecommendCount: 3,
+    nearPageKeywords: 3,
+    nearPageCompareDaily: 1,
     blogAnalysisDaily: 5,   // 1→5 (2026-10-21) — 비회원(1회)보다 커야 가입할 이유가 생긴다
     searchResultsCount: 5,  // P0: 10→5 결과 제한
     historyDays: 0,
@@ -81,6 +86,8 @@ export const PLAN_LIMITS: Record<Exclude<Plan, 'guest'>, PlanLimits> = {
     citationRadarKeywords: 10,
     citationRadarEveryDays: 7,
     keywordRecommendCount: 5,
+    nearPageKeywords: 8,
+    nearPageCompareDaily: 5,
     blogAnalysisDaily: 10,
     searchResultsCount: 10,
     historyDays: 30,
@@ -96,6 +103,8 @@ export const PLAN_LIMITS: Record<Exclude<Plan, 'guest'>, PlanLimits> = {
     citationRadarKeywords: 30,
     citationRadarEveryDays: 1,
     keywordRecommendCount: 8,
+    nearPageKeywords: 15,
+    nearPageCompareDaily: 20,
     blogAnalysisDaily: 50,
     searchResultsCount: 20,
     historyDays: 90,
@@ -111,6 +120,8 @@ export const PLAN_LIMITS: Record<Exclude<Plan, 'guest'>, PlanLimits> = {
     citationRadarKeywords: 100,
     citationRadarEveryDays: 1,
     keywordRecommendCount: 8,
+    nearPageKeywords: 15,
+    nearPageCompareDaily: 50,
     blogAnalysisDaily: -1,
     searchResultsCount: 50,
     historyDays: -1,

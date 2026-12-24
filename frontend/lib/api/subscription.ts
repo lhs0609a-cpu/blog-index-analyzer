@@ -19,6 +19,8 @@ export interface PlanInfo {
     citation_radar_every_days?: number
     /** 키워드 추천 1회에 판정하는 후보 수 */
     keyword_recommend_count?: number
+    near_page_keywords?: number
+    near_page_compare_daily?: number
     search_results_count: number
     history_days: number
     competitor_compare: number

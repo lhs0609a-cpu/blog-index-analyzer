@@ -25,6 +25,7 @@ export function llmsResponse() {
 - [키워드 검색](${SITE_URL}/keyword-search): 검색량과 경쟁 문서 확인.
 - [키워드 판정](${SITE_URL}/keyword-check): 내 블로그와 상위 검색 문서 비교.
 - [AI 인용 레이더](${SITE_URL}/citation-radar): 네이버 AI 브리핑 출처에 내 블로그가 있는지 관측.
+- [조금만 고치면 1페이지](${SITE_URL}/near-page): 11~20위 내 글을 찾아 1페이지 글과 비교.
 - [키워드 추천](${SITE_URL}/keyword-recommend): 내 글 주제의 키워드를 실제 1페이지와 비교.
 - [블로그 검색 노출 진단](${SITE_URL}/blog-check): 최근 글의 검색 결과 관측.
 - [원고 진단](${SITE_URL}/draft-check): 발행 전 원고와 상위 문서 비교.

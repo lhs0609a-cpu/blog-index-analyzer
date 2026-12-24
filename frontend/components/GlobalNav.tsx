@@ -64,6 +64,15 @@ const navItems = [
     description: '네이버 AI 브리핑이 내 글을 인용하는지 확인'
   },
   {
+    label: '1페이지 근접 글',
+    href: '/near-page',
+    icon: FileCheck,
+    more: true,
+    badge: 'NEW',
+    badgeColor: 'bg-emerald-500 text-white',
+    description: '11~20위 글을 찾아 상위 글과 비교하고 고칠 점 확인'
+  },
+  {
     label: '키워드 추천',
     href: '/keyword-recommend',
     icon: Target,

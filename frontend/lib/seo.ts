@@ -134,6 +134,7 @@ export const PUBLIC_ROUTES: Array<{
   { path: '/keyword-search', changeFrequency: 'weekly', priority: 0.9 },
   { path: '/keyword-check', changeFrequency: 'weekly', priority: 0.9 },
   { path: '/citation-radar', changeFrequency: 'weekly', priority: 0.9 },
+  { path: '/near-page', changeFrequency: 'weekly', priority: 0.9 },
   { path: '/keyword-recommend', changeFrequency: 'weekly', priority: 0.9 },
   { path: '/blog-check', changeFrequency: 'weekly', priority: 0.9 },
   { path: '/draft-check', changeFrequency: 'weekly', priority: 0.9 },

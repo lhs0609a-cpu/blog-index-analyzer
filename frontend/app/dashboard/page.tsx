@@ -127,6 +127,7 @@ function DropdownMenu({ user }: DropdownMenuProps) {
   const menuItems = [
     { href: '/keyword-search', icon: Search, label: '키워드 검색', color: 'text-[#0064FF]' },
     { href: '/citation-radar', icon: Sparkles, label: 'AI 인용 레이더', color: 'text-[#0064FF]' },
+    { href: '/near-page', icon: TrendingUp, label: '1페이지 근접 글', color: 'text-[#0064FF]' },
     { href: '/keyword-recommend', icon: Star, label: '키워드 추천', color: 'text-[#0064FF]' },
     { href: '/dashboard/post-watch', icon: Bell, label: '새 글 감시', color: 'text-[#0064FF]' },
     { href: '/dashboard/rank-tracker', icon: Target, label: '순위 추적', color: 'text-[#0064FF]' },

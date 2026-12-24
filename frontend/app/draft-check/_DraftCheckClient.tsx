@@ -331,6 +331,12 @@ export default function DraftCheckClient() {
                   이 키워드로 될지 판정하기
                 </Link>
                 <Link
+                  href="/near-page"
+                  className="px-4 py-2 text-sm rounded-lg border border-gray-300 bg-white font-medium"
+                >
+                  발행한 글을 상위 글과 비교
+                </Link>
+                <Link
                   href="/blog-check"
                   className="px-4 py-2 text-sm rounded-lg border border-gray-300 bg-white font-medium inline-flex items-center gap-1"
                 >
