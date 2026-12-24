@@ -1,4 +1,4 @@
-"""1페이지 근접 글 찾기·비교 작업 저장소. 시각은 UTC ISO(초, Z).
+"""1페이지 근접 글 찾기·비교, 방문자 급락 진단 작업 저장소. 시각은 UTC ISO(초, Z).
 
 API 프로세스가 작업을 넣고 판정 워커가 집어 간다(검색결과는 워커의 브라우저로만 읽힌다).
 결과를 남겨 두는 이유: 글을 고친 뒤 다시 쟀을 때 이전 순위와 나란히 보여 주기 위해서다.
@@ -33,6 +33,12 @@ CREATE TABLE IF NOT EXISTS near_jobs (
     result TEXT,
     error TEXT
 );
+CREATE TABLE IF NOT EXISTS visitor_days (
+    blog_id TEXT NOT NULL,
+    day TEXT NOT NULL,          -- KST, 하루가 끝난 날만
+    count INTEGER NOT NULL,
+    PRIMARY KEY (blog_id, day)
+);
 CREATE INDEX IF NOT EXISTS idx_near_user ON near_jobs(user_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_near_status ON near_jobs(status, created_at);
 """
@@ -59,12 +65,19 @@ def _conn():
 
 
 def _row(r) -> Optional[Dict]:
-    return {**dict(r), "result": json.loads(r["result"]) if r["result"] else None} if r else None
+    return {**dict(r), **{k: json.loads(r[k]) if r[k] else None for k in ("result", "params")}} if r else None
 
 
 def init_near_page_db() -> None:
     with _conn() as c:
         c.executescript(_SCHEMA)
+        # API 와 워커가 동시에 뜨면서 같은 칸을 만들 수 있다
+        if "params" not in {r["name"] for r in c.execute("PRAGMA table_info(near_jobs)")}:
+            try:
+                c.execute("ALTER TABLE near_jobs ADD COLUMN params TEXT")
+            except sqlite3.OperationalError as e:
+                if "duplicate column" not in str(e):
+                    raise
 
 
 _USED = ("SELECT COUNT(*) FROM near_jobs WHERE user_id = ? AND kind = ? "
@@ -78,14 +91,14 @@ def used_today(user_id: int, kind: str) -> int:
 
 
 def add_job(user_id: int, blog_id: str, kind: str, keyword: Optional[str], size: int,
-            daily_limit: int) -> Optional[Dict]:
+            daily_limit: int, params: Optional[Dict] = None) -> Optional[Dict]:
     """한도가 찼으면 None. 검사와 삽입을 한 문장으로 해 동시 클릭이 한도를 못 넘게 한다."""
     job_id = uuid.uuid4().hex
     with _conn() as c:
         cur = c.execute(
-            "INSERT INTO near_jobs (id, user_id, blog_id, kind, keyword, size, created_at) "
-            f"SELECT ?, ?, ?, ?, ?, ?, ? WHERE ({_USED}) < ?",
-            (job_id, user_id, blog_id, kind, keyword, size, iso(),
+            "INSERT INTO near_jobs (id, user_id, blog_id, kind, keyword, size, created_at, params) "
+            f"SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE ({_USED}) < ?",
+            (job_id, user_id, blog_id, kind, keyword, size, iso(), json.dumps(params) if params else None,
              user_id, kind, _day_start(), daily_limit))
         if cur.rowcount != 1:
             return None
@@ -111,9 +124,11 @@ def pending_count() -> int:
         return c.execute("SELECT COUNT(*) FROM near_jobs WHERE status IN ('queued','running')").fetchone()[0]
 
 
-def history(user_id: int, blog_id: Optional[str] = None, limit: int = 100) -> List[Dict]:
+def history(user_id: int, blog_id: Optional[str] = None, limit: int = 100, kinds: tuple = ()) -> List[Dict]:
     """실패하지 않은 작업, 최근 것부터."""
     where, args = ("AND blog_id = ?", [blog_id]) if blog_id else ("", [])
+    if kinds:
+        where, args = f"{where} AND kind IN ({','.join('?' * len(kinds))})", [*args, *kinds]
     with _conn() as c:
         return [_row(r) for r in c.execute(
             f"SELECT * FROM near_jobs WHERE user_id = ? AND status != 'failed' {where} "
@@ -151,3 +166,27 @@ def fail(job_id: str, message: str) -> None:
     with _conn() as c:
         c.execute("UPDATE near_jobs SET status = 'failed', error = ?, done_at = ? WHERE id = ?",
                   (message, iso(), job_id))
+
+
+# ── 방문자 ────────────────────────────────────────────────────────
+
+def save_visitor_days(blog_id: str, rows: List[tuple]) -> None:
+    with _conn() as c:
+        c.executemany("INSERT INTO visitor_days (blog_id, day, count) VALUES (?, ?, ?) "
+                      "ON CONFLICT(blog_id, day) DO UPDATE SET count = excluded.count",
+                      [(blog_id, day, count) for day, count in rows])
+
+
+def visitor_days(blog_id: str, days: int = 130) -> Dict[str, int]:
+    since = (datetime.now(KST) - timedelta(days=days)).strftime("%Y-%m-%d")
+    with _conn() as c:
+        return {r["day"]: r["count"] for r in c.execute(
+            "SELECT day, count FROM visitor_days WHERE blog_id = ? AND day >= ?", (blog_id, since))}
+
+
+def recent_blog_ids(days: int = 90) -> List[str]:
+    """최근에 방문자 진단을 받은 블로그."""
+    with _conn() as c:
+        return [r["blog_id"] for r in c.execute(
+            "SELECT DISTINCT blog_id FROM near_jobs WHERE kind = 'drop' AND status = 'done' AND created_at >= ?",
+            (iso(datetime.now(timezone.utc) - timedelta(days=days)),))]

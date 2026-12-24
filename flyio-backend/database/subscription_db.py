@@ -74,6 +74,9 @@ PLAN_LIMITS = {
         "near_page_keywords": 3,
         "near_page_scan_daily": 1,
         "near_page_compare_daily": 1,
+        # 방문자 급락 진단 — 순위를 잴 키워드 수 / 하루 횟수
+        "visit_drop_keywords": 3,
+        "visit_drop_daily": 1,
         "rank_tracking_blogs": 0,       # 1 → 0 (유료 전용)
         "rank_check_daily": 0,          # 1 → 0 (유료 전용)
         "rank_history_days": 0,         # 7 → 0 (유료 전용)
@@ -113,6 +116,9 @@ PLAN_LIMITS = {
         "near_page_keywords": 8,
         "near_page_scan_daily": 2,
         "near_page_compare_daily": 5,
+        # 방문자 급락 진단 — 순위를 잴 키워드 수 / 하루 횟수
+        "visit_drop_keywords": 6,
+        "visit_drop_daily": 3,
         "rank_tracking_blogs": 3,
         "rank_check_daily": 5,
         "rank_history_days": 30,
@@ -147,6 +153,9 @@ PLAN_LIMITS = {
         "near_page_keywords": 15,
         "near_page_scan_daily": 5,
         "near_page_compare_daily": 20,
+        # 방문자 급락 진단 — 순위를 잴 키워드 수 / 하루 횟수
+        "visit_drop_keywords": 10,
+        "visit_drop_daily": 10,
         "rank_tracking_blogs": 10,
         "rank_check_daily": 20,
         "rank_history_days": 90,
@@ -181,6 +190,9 @@ PLAN_LIMITS = {
         "near_page_keywords": 15,
         "near_page_scan_daily": 10,
         "near_page_compare_daily": 50,
+        # 방문자 급락 진단 — 순위를 잴 키워드 수 / 하루 횟수
+        "visit_drop_keywords": 10,
+        "visit_drop_daily": 30,
         "rank_tracking_blogs": -1,   # 무제한
         "rank_check_daily": -1,      # 무제한
         "rank_history_days": -1,     # 무제한

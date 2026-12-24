@@ -180,6 +180,7 @@ async def get_all_plans():
                 "near_page_keywords": limits["near_page_keywords"],
                 "near_page_scan_daily": limits["near_page_scan_daily"],
                 "near_page_compare_daily": limits["near_page_compare_daily"],
+                "visit_drop_daily": limits["visit_drop_daily"],
                 "post_watch_blogs": limits["post_watch_blogs"],
                 "excel_export": limits["excel_export"],
                 "api_access": limits["api_access"],

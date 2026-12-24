@@ -1009,7 +1009,7 @@ from routers import profitable_keywords
 from routers import competitive_analysis
 from routers import post_watch
 from routers import ai_citation as ai_citation_router
-from routers import citation_radar, keyword_recommend, near_page
+from routers import citation_radar, keyword_recommend, near_page, visit_drop
 from routers import growth
 from routers import blog_card
 from routers import fleet
@@ -1052,6 +1052,7 @@ app.include_router(ai_citation_router.router)
 app.include_router(citation_radar.router)
 app.include_router(keyword_recommend.router)
 app.include_router(near_page.router)
+app.include_router(visit_drop.router)
 # 성장 진단 — 가입·결제 퍼널을 세계 SaaS 벤치마크와 대조한다. 관리자 전용
 app.include_router(growth.router)
 # 블로그 등급 증명 카드 — 저장된 결과만 읽는 공개 요약 (/api/blog-card/{blog_id})

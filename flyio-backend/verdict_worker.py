@@ -49,6 +49,7 @@ async def _prewarm() -> None:
 async def main() -> None:
     from services.keyword_verdict_queue import watchdog_loop
     from services.near_page import run_loop as near_page_loop
+    from services.visit_drop import collect_loop as visitor_loop
 
     logger.warning(f"[kwv-w] 판정 전용 워커 시작 pid={os.getpid()} "
                    f"nice={os.nice(0)}")
@@ -56,6 +57,7 @@ async def main() -> None:
     prewarm = asyncio.create_task(_prewarm())  # noqa: F841 — 참조가 없으면 중간에 수거될 수 있다
     # 1페이지 근접 글 찾기·비교도 같은 브라우저를 쓴다. 판정이 들어오면 스스로 비켜 준다.
     near = asyncio.create_task(near_page_loop())  # noqa: F841
+    visitors = asyncio.create_task(visitor_loop())  # noqa: F841
     await watchdog_loop()
 
 

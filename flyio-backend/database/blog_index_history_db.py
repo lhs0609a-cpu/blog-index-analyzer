@@ -299,6 +299,17 @@ def get_tracked_blog_ids(active_within_days: int = 45, limit: int = 200) -> List
         conn.close()
 
 
+def visitor_points(since: str) -> List[Dict[str, Any]]:
+    """모든 블로그의 방문자 측정값 [{blog_id, day, visitors}]. 전체 추세 비교용."""
+    conn = _connect()
+    try:
+        return [dict(r) for r in conn.execute(
+            "SELECT blog_id, day_kst AS day, recent_avg_visitors AS visitors FROM blog_index_snapshots "
+            "WHERE day_kst >= ? AND recent_avg_visitors IS NOT NULL", (since,))]
+    finally:
+        conn.close()
+
+
 def has_snapshot_today(blog_id: str) -> bool:
     today = datetime.now(KST).strftime("%Y-%m-%d")
     conn = _connect()

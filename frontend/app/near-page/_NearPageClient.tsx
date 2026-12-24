@@ -38,6 +38,15 @@ export default function NearPageClient() {
   const [keyword, setKeyword] = useState('')
   const [starting, setStarting] = useState(false)
 
+  // 방문자 급락 진단에서 넘어오면 비교할 키워드를 채워 둔다
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search)
+    const kw = q.get('keyword')?.slice(0, 50)
+    if (!kw) return
+    setBlog(q.get('blog') ?? '')
+    setKeyword(kw)
+  }, [])
+
   useEffect(() => {
     if (!isAuthenticated) {
       setReady(true)

@@ -141,7 +141,8 @@ def order_candidates(items: List[Dict], count: int) -> List[Dict]:
     return (picked + rest)[:count]
 
 
-async def _candidates(posts: List[Dict], blog_id: str, count: int) -> List[Dict]:
+async def keyword_pool(posts: List[Dict], blog_id: str) -> List[Dict]:
+    """글 제목의 키워드와 검색량, 순위 짐작(hint). hint 는 순서를 정하는 데만 쓴다."""
     from services.citation_radar import keywords_from_posts
     from services.exposure_ceiling import _fetch_volumes
     from services.rank_checker import RankChecker
@@ -165,7 +166,24 @@ async def _candidates(posts: List[Dict], blog_id: str, count: int) -> List[Dict]
         await asyncio.gather(*(hint(i) for i in items))
     finally:
         await checker.close()
-    return order_candidates(items, count)
+    return items
+
+
+async def _candidates(posts: List[Dict], blog_id: str, count: int) -> List[Dict]:
+    return order_candidates(await keyword_pool(posts, blog_id), count)
+
+
+async def measure_item(c: Dict, blog_id: str) -> Dict:
+    """키워드 하나의 실제 순위. 못 읽었으면 state='unknown'."""
+    item = {k: c[k] for k in ("keyword", "volume", "post_title", "post_url")}
+    serp = await _serp(c["keyword"])
+    if not serp:
+        return {**item, "rank": None, "state": "unknown"}
+    rows = serp["rows"]
+    row = next((r for r in rows if r["blog_id"] == blog_id), None)
+    if row:     # 이 키워드로 실제 걸린 글은 키워드를 뽑은 글과 다를 수 있다
+        item.update(post_title=row["post_title"], post_url=row["post_url"])
+    return {**item, "rank": row and row["rank"], "state": classify(row and row["rank"], rows[-1]["rank"])}
 
 
 async def run_scan(job: Dict) -> None:
@@ -184,17 +202,8 @@ async def run_scan(job: Dict) -> None:
     fails = 0
     for c in todo:
         await _yield_to_verdicts()
-        serp = await _serp(c["keyword"])
-        item = {k: c[k] for k in ("keyword", "volume", "post_title", "post_url")}
-        if serp:
-            fails, rows = 0, serp["rows"]
-            row = next((r for r in rows if r["blog_id"] == blog_id), None)
-            item.update(rank=row and row["rank"], state=classify(row and row["rank"], rows[-1]["rank"]))
-            if row:     # 이 키워드로 실제 걸린 글은 키워드를 뽑은 글과 다를 수 있다
-                item.update(post_title=row["post_title"], post_url=row["post_url"])
-        else:
-            fails += 1
-            item.update(rank=None, state="unknown")
+        item = await measure_item(c, blog_id)
+        fails = fails + 1 if item["state"] == "unknown" else 0
         result["items"].append(item)
         db.save_result(job["id"], result, blog_id)
         if fails >= MAX_FAILS:
@@ -216,8 +225,8 @@ def last_measure(user_id: int, blog_id: str, keyword: str, before: Optional[str]
         if j["kind"] == "compare" and j["keyword"] == keyword:
             return {"rank": r["rank"], "state": r["state"], "at": j["done_at"],
                     "digest": r.get("digest"), "post_url": r["mine"]["url"]}
-        if j["kind"] == "scan":
-            hit = next((i for i in r["items"] if i["keyword"] == keyword and i["state"] != "unknown"), None)
+        if j["kind"] in ("scan", "drop"):
+            hit = next((i for i in r.get("items", []) if i["keyword"] == keyword and i["state"] != "unknown"), None)
             if hit:
                 return {"rank": hit["rank"], "state": hit["state"], "at": j["done_at"],
                         "digest": None, "post_url": hit["post_url"]}
@@ -282,9 +291,11 @@ async def run_compare(job: Dict) -> None:
 # ── 실행 ──────────────────────────────────────────────────────────
 
 async def run_pending() -> None:
+    from services.visit_drop import run_drop
+    runners = {"scan": run_scan, "compare": run_compare, "drop": run_drop}
     while job := db.claim():
         try:
-            await (run_scan if job["kind"] == "scan" else run_compare)(job)
+            await runners[job["kind"]](job)
         except JobError as e:
             db.fail(job["id"], str(e))
         except Exception:

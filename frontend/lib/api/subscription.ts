@@ -21,6 +21,7 @@ export interface PlanInfo {
     keyword_recommend_count?: number
     near_page_keywords?: number
     near_page_compare_daily?: number
+    visit_drop_daily?: number
     search_results_count: number
     history_days: number
     competitor_compare: number

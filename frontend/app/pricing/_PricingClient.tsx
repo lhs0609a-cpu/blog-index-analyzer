@@ -44,6 +44,7 @@ const DEFAULT_PLANS: PlanInfo[] = (['free', 'basic', 'pro', 'business'] as const
       keyword_recommend_count: limits.keywordRecommendCount,
       near_page_keywords: limits.nearPageKeywords,
       near_page_compare_daily: limits.nearPageCompareDaily,
+      visit_drop_daily: limits.visitDropDaily,
       search_results_count: limits.searchResultsCount,
       history_days: limits.historyDays,
       competitor_compare: limits.competitorCompare,
@@ -532,6 +533,12 @@ export default function PricingPage() {
                     <Check className="w-5 h-5 text-green-500 flex-shrink-0 gi3d" />
                     <span className="text-sm">
                       상위 글과 비교 하루 {plan.features.near_page_compare_daily ?? 1}회
+                    </span>
+                  </li>
+                  <li className="flex items-center gap-3">
+                    <Check className="w-5 h-5 text-green-500 flex-shrink-0 gi3d" />
+                    <span className="text-sm">
+                      방문자 급락 진단 하루 {plan.features.visit_drop_daily ?? 1}회
                     </span>
                   </li>
                   <li className="flex items-center gap-3">

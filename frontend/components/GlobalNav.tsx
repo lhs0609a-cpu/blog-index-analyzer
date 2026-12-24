@@ -73,6 +73,15 @@ const navItems = [
     description: '11~20위 글을 찾아 상위 글과 비교하고 고칠 점 확인'
   },
   {
+    label: '방문자 급락 진단',
+    href: '/visit-drop',
+    icon: FileCheck,
+    more: true,
+    badge: 'NEW',
+    badgeColor: 'bg-emerald-500 text-white',
+    description: '방문자가 줄어든 원인을 순위·노출·검색량으로 확인'
+  },
+  {
     label: '키워드 추천',
     href: '/keyword-recommend',
     icon: Target,

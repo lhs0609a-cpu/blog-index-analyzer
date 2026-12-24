@@ -56,14 +56,11 @@ def _usage(user_id: int) -> dict:
                for kind in ("scan", "compare")}}
 
 
-def _start(user_id: int, blog_id: str, kind: str, keyword: str = None) -> dict:
-    limits = limits_for_user(user_id)
-    limit = limits[f"near_page_{kind}_daily"]
+def enqueue(user_id: int, blog_id: str, kind: str, keyword, size: int, limit: int, name: str, params=None) -> dict:
     if db.pending_count() >= MAX_PENDING:
         raise HTTPException(status_code=503, detail="지금 확인 요청이 많습니다. 몇 분 뒤 다시 시도해주세요")
-    job = db.add_job(user_id, blog_id, kind, keyword, limits["near_page_keywords"], limit)
+    job = db.add_job(user_id, blog_id, kind, keyword, size, limit, params)
     if not job:
-        name = "글 찾기" if kind == "scan" else "비교"
         raise HTTPException(status_code=403, detail={
             "error_code": "PLAN_REQUIRED", "message": f"오늘 {name} {limit}회를 모두 썼습니다. 자정에 다시 채워집니다"})
     # 로컬 단일 프로세스에는 판정 워커가 없다 (routers/keyword_recommend 와 같은 규칙)
@@ -71,13 +68,19 @@ def _start(user_id: int, blog_id: str, kind: str, keyword: str = None) -> dict:
         task = asyncio.get_running_loop().create_task(near_page.run_pending())
         _tasks.add(task)
         task.add_done_callback(_tasks.discard)
-    return _view(job)
+    return job
+
+
+def _start(user_id: int, blog_id: str, kind: str, keyword: str = None) -> dict:
+    limits = limits_for_user(user_id)
+    return _view(enqueue(user_id, blog_id, kind, keyword, limits["near_page_keywords"],
+                         limits[f"near_page_{kind}_daily"], "글 찾기" if kind == "scan" else "비교"))
 
 
 @router.get("")
 def overview(user: dict = Depends(get_current_user)):
     """마지막 찾기 결과와 그 블로그의 키워드별 최근 비교."""
-    jobs = db.history(user["id"])
+    jobs = db.history(user["id"], kinds=("scan", "compare"))
     scan = next((j for j in jobs if j["kind"] == "scan"), None)
     compares = {}
     for j in jobs:
@@ -115,6 +118,6 @@ async def compare(req: CompareRequest, user: dict = Depends(get_current_user)):
 @router.get("/jobs/{job_id}")
 def job(job_id: str, user: dict = Depends(get_current_user)):
     found = db.get_job(job_id)
-    if not found or found["user_id"] != user["id"]:
+    if not found or found["user_id"] != user["id"] or found["kind"] == "drop":
         raise HTTPException(status_code=404, detail="작업을 찾을 수 없습니다")
     return {**_view(found), "usage": _usage(user["id"])}
